@@ -100,7 +100,7 @@ const f1 = (n) => +n.toFixed(1);
 function look(cat, uid) {
   const b = BREEDS[cat.breed];
   const c = COATS[cat.coat];
-  const dark = ['black', 'tuxedo', 'tortie'].includes(cat.coat);
+  const dark = ['black', 'tuxedo', 'tortie', 'sable'].includes(cat.coat);
   const base = c.base;
   const p = {
     b, c, dark, base,
@@ -203,6 +203,14 @@ function faceEyes(p, mood, hx, ey, ex, scale = 1) {
     if (mood === 'sleep') {
       return `<path d="M${x - 7 * ers} ${ey} Q${x} ${ey + 5 * ers} ${x + 7 * ers} ${ey}" stroke="${p.lid}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
     }
+    if (mood === 'sick') {
+      // Droopy, half-closed eyes.
+      const rx = 8.5 * ers, ry = 6 * ers;
+      return `<g transform="rotate(${tilt * 1.6} ${x} ${ey})">
+        <path d="M${f1(x - rx)} ${ey} Q${x} ${f1(ey + ry * 1.5)} ${f1(x + rx)} ${ey} Z" fill="url(#${p.id}-iris${i})"/>
+        <ellipse cx="${x}" cy="${f1(ey + ry * 0.45)}" rx="${f1(2.4 * ers)}" ry="${f1(ry * 0.5)}" fill="#120c0a"/>
+        <path d="M${f1(x - rx - 1)} ${ey} H${f1(x + rx + 1)}" stroke="${p.lid}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    }
     const rx = 9.5 * ers;
     const ry = (mood === 'hiss' ? 5.2 : 9) * ers;
     const pr = mood === 'hiss' ? 1.5 : p.kitten ? 4.2 * ers : 2.8 * ers;
@@ -215,9 +223,12 @@ function faceEyes(p, mood, hx, ey, ex, scale = 1) {
       <path d="M${f1(x - rx - 1)} ${f1(ey + 0.5)} C${f1(x - rx * 0.6)} ${f1(ey - ry * 1.2)} ${f1(x + rx * 0.6)} ${f1(ey - ry * 1.2)} ${f1(x + rx + 1.5)} ${f1(ey - 1)}" stroke="${p.lid}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
     </g></g>`;
   };
+  const browInk = p.dark ? '#ddd' : p.lid;
   const brows = mood === 'hiss'
-    ? `<path d="M${hx - ex - 11} ${ey - 13} L${hx - ex + 7} ${ey - 7} M${hx + ex + 11} ${ey - 13} L${hx + ex - 7} ${ey - 7}" stroke="${p.dark ? '#ddd' : p.lid}" stroke-width="2.6" stroke-linecap="round"/>`
-    : '';
+    ? `<path d="M${hx - ex - 11} ${ey - 13} L${hx - ex + 7} ${ey - 7} M${hx + ex + 11} ${ey - 13} L${hx + ex - 7} ${ey - 7}" stroke="${browInk}" stroke-width="2.6" stroke-linecap="round"/>`
+    : mood === 'sick'
+      ? `<path d="M${hx - ex - 9} ${ey - 8} L${hx - ex + 6} ${ey - 13} M${hx + ex + 9} ${ey - 8} L${hx + ex - 6} ${ey - 13}" stroke="${browInk}" stroke-width="2.2" stroke-linecap="round"/>`
+      : '';
   return { eyes: eye(hx - ex, 0, -7) + eye(hx + ex, 1, 7), brows };
 }
 
@@ -233,6 +244,8 @@ function noseMouth(p, mood, hx, ny, s = 1) {
   } else if (mood === 'happy') {
     mouth = `<path d="M${hx - 6 * s} ${ny + 7 * s} Q${hx} ${ny + 9 * s} ${hx + 6 * s} ${ny + 7 * s} Q${hx + 4 * s} ${ny + 15 * s} ${hx} ${ny + 15 * s} Q${hx - 4 * s} ${ny + 15 * s} ${hx - 6 * s} ${ny + 7 * s} Z" fill="#7a3040"/>
       <path d="M${hx - 3.5 * s} ${ny + 12.5 * s} Q${hx} ${ny + 10 * s} ${hx + 3.5 * s} ${ny + 12.5 * s} Q${hx} ${ny + 15 * s} ${hx - 3.5 * s} ${ny + 12.5 * s} Z" fill="#ec8c98"/>`;
+  } else if (mood === 'sick') {
+    mouth = `<path d="M${hx} ${ny + 5 * s} V${ny + 7 * s} M${hx - 6 * s} ${ny + 11 * s} Q${hx} ${ny + 6.5 * s} ${hx + 6 * s} ${ny + 11 * s}" stroke="${ink}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
   } else {
     mouth = `<path d="M${hx} ${ny + 5 * s} Q${hx - 0.3 * s} ${ny + 9.5 * s} ${hx - 5.5 * s} ${ny + 9.5 * s} Q${hx - 8 * s} ${ny + 9.2 * s} ${hx - 8.5 * s} ${ny + 7 * s} M${hx} ${ny + 5 * s} Q${hx + 0.3 * s} ${ny + 9.5 * s} ${hx + 5.5 * s} ${ny + 9.5 * s} Q${hx + 8 * s} ${ny + 9.2 * s} ${hx + 8.5 * s} ${ny + 7 * s}" stroke="${ink}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
   }
@@ -259,6 +272,21 @@ function coatMarks(p, cat, list, kind = 'body') {
   if (p.c.patches) out += list.map((q) => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="${f1(q.r * (kind === 'side' ? 1.15 : 1))}" fill="${q.color}" opacity=".95"/>`).join('');
   if (p.c.spots) out += list.map((q) => `<ellipse cx="${f1(q.x)}" cy="${f1(q.y)}" rx="${f1(q.r * 1.3)}" ry="${f1(q.r)}" fill="${p.c.dark}" stroke="${p.c.spots}" stroke-width="1.8"/>`).join('');
   return out;
+}
+
+// A collar with a bell along a path, and a bandage wrapped around a leg.
+const COLLARS = { red: ['#d9534f', '#a8322f'], blue: ['#3a7bd5', '#28589c'], pink: ['#e86f9c', '#b84a74'], green: ['#4f9d69', '#357049'] };
+function collarSVG(color, d, bx, by) {
+  const [c, dk] = COLLARS[color] || COLLARS.red;
+  return `<g class="collar"><path d="${d}" stroke="${dk}" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="${d}" stroke="${c}" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+    <circle cx="${bx}" cy="${by}" r="6" fill="#f2c14e" stroke="#b8862a" stroke-width="1.5"/>
+    <path d="M${bx - 3.5} ${by + 1.5} h7" stroke="#8a6414" stroke-width="1.4"/><circle cx="${bx - 2}" cy="${by - 2}" r="1.6" fill="#fff" opacity=".7"/></g>`;
+}
+function bandageAt(cx, cy, w) {
+  return `<g class="bandage"><rect x="${cx - w / 2}" y="${cy - 10}" width="${w}" height="20" rx="4" fill="#fbfbf8" stroke="#c9c2b6" stroke-width="1.4"/>
+    <path d="M${cx - w / 2} ${cy - 4} l${w} 4 M${cx - w / 2} ${cy + 3} l${w} 4" stroke="#d8d0c4" stroke-width="1.4"/>
+    <path d="M${cx - 2} ${cy - 3} h4 M${cx} ${cy - 5} v4" stroke="#e05a5a" stroke-width="1.6"/></g>`;
 }
 
 // ---- the sitting cat ---------------------------------------------------------------------------
@@ -342,7 +370,9 @@ export function catSVG(cat, mood = 'calm', uid = '') {
 
   const earL = hiss
     ? [[hx - 34, hy - 10], [hx - 56, hy - 24 * p.ear], [hx - 15, hy - 30]]
-    : [[hx - 37, hy - 8], [hx - 33, hy - 9 - 41 * p.ear], [hx - 8, hy - 31]];
+    : mood === 'sick'
+      ? [[hx - 36, hy - 6], [hx - 52, hy - 12 - 22 * p.ear], [hx - 12, hy - 30]]
+      : [[hx - 37, hy - 8], [hx - 33, hy - 9 - 41 * p.ear], [hx - 8, hy - 31]];
   const earR = earL.map(([x, y]) => [200 - x, y]);
 
   let headMarks = '';
@@ -381,9 +411,11 @@ export function catSVG(cat, mood = 'calm', uid = '') {
     <path d="${bodyPath}" fill="url(#${id}-fur)" ${L}/>
     <g clip-path="url(#${id}-body)">${bib}${bodyMarks}</g>
     ${haunch(-1)}${haunch(1)}
-    ${leg(84, -1)}${leg(101, 1)}${legSplit}
+    <g class="leg-l">${leg(84, -1)}</g>${legSplit}
+    <g class="leg-r">${leg(101, 1)}${cat.bandage ? bandageAt(108, 168, 17) : ''}</g>
   </g></g>
   <g class="headgrp"><g ${headTransform}>
+    ${cat.collar ? collarSVG(cat.collar, `M${f1(100 - 30 * w)} 104 Q100 124 ${f1(100 + 30 * w)} 104`, 100, 118) : ''}
     ${ruff}
     ${ears(p, earL, earR)}
     <path d="${headPath}" fill="url(#${id}-round)" ${L} stroke-linejoin="round"/>
@@ -533,7 +565,9 @@ export function catWalkSVG(cat, uid = '') {
       <path d="M64 ${top + 6} Q100 ${top - 2} 136 ${top + 4}" stroke="#fff" stroke-opacity="${p.dark ? 0.15 : 0.3}" stroke-width="5" fill="none" stroke-linecap="round"/></g>
     <ellipse cx="64" cy="${top + 22}" rx="${f1(21 * w)}" ry="${f1(22 * h)}" fill="url(#${id}-round)" stroke="${p.line}" stroke-opacity=".3" stroke-width="2"/>
     ${leg(142, false, 'lg1')}${leg(62, false, 'lg2', true)}
+    ${cat.bandage ? `<g class="lg1" style="transform-origin:142px 128px">${bandageAt(142, 166, 15)}</g>` : ''}
     ${ruff}
+    ${cat.collar ? collarSVG(cat.collar, `M${hx - 20} ${hy + 8} Q${hx - 14} ${hy + 30} ${hx - 2} ${hy + 26}`, hx - 10, hy + 30) : ''}
     <g class="headgrp">
       ${ears(p, earL, earR)}
       <ellipse cx="${hx}" cy="${hy}" rx="${hrx}" ry="${hry}" fill="url(#${id}-round)" ${L}/>

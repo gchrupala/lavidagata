@@ -8,7 +8,11 @@ export const RULES = {
   daysPerYear: 30, // the cat ages one year every 30 days
   missionReward: 50,
   missionsPerWeek: 3,
-  shelterSize: 10,
+  shelterSize: 14,
+  restockEvery: 2, // a new cat arrives at the asylum every few days
+  maxCats: 4,
+  trainingPerDay: 4, // training sessions per cat per day
+  emergencyBill: 120, // the vet's bill when a very sick cat collapses
 };
 
 export const NAMES = [
@@ -34,7 +38,12 @@ export const COATS = {
   grey:        { label: 'Grey',          base: '#9a9a9d', dark: '#69696d', eyes: ['#d98a2e'] },
   blue:        { label: 'Blue-grey',     base: '#8e9aa8', dark: '#5f6a78', eyes: ['#d98a2e'] },
   siamese:     { label: 'Seal point',    base: '#f2e5cf', dark: '#cbb795', points: '#4a3426', eyes: ['#5aa9e6'] },
+  bluePoint:   { label: 'Blue point',    base: '#f1ece6', dark: '#c9c0b8', points: '#6f7a8a', eyes: ['#5aa9e6'] },
   bengal:      { label: 'Spotted',       base: '#d9a35a', dark: '#9c6a2c', spots: '#5a3a1c', eyes: ['#9bc53d', '#d9a62e'] },
+  hairless:    { label: 'Hairless',      base: '#ecc9bb', dark: '#c49a8a', eyes: ['#9bc53d', '#5aa9e6'] },
+  ruddy:       { label: 'Ruddy',         base: '#c98a4f', dark: '#8a5a2c', eyes: ['#d9a62e', '#9bc53d'] },
+  sable:       { label: 'Sable',         base: '#5e3f2a', dark: '#3a2414', eyes: ['#e8c547'] },
+  lilac:       { label: 'Lilac',         base: '#cbbcc6', dark: '#9a8794', eyes: ['#d98a2e', '#9bc53d'] },
 };
 
 // Breeds ("race" in the design). Mixed cats are the most common.
@@ -46,6 +55,13 @@ export const BREEDS = {
   'British Shorthair': { weight: 1, coats: ['blue'], size: [0.95, 1.1], chubby: true, ears: 0.85 },
   'Russian Blue':      { weight: 1, coats: ['blue'], size: [0.88, 1.0], slim: true, eyes: ['#7cc36a'] },
   'Bengal':            { weight: 1, coats: ['bengal'], size: [0.92, 1.05] },
+  'Ragdoll':           { weight: 1, coats: ['siamese', 'bluePoint'], size: [1.05, 1.18], fluffy: true, eyes: ['#5aa9e6'] },
+  'Sphynx':            { weight: 0.7, coats: ['hairless'], size: [0.85, 0.98], slim: true, ears: 1.35 },
+  'Scottish Fold':     { weight: 1, coats: ['grey', 'cream', 'tabbyGrey', 'lilac'], size: [0.9, 1.02], chubby: true, ears: 0.45 },
+  'Abyssinian':        { weight: 1, coats: ['ruddy'], size: [0.88, 1.0], slim: true, ears: 1.2 },
+  'Norwegian Forest':  { weight: 1, coats: ['tabbyBrown', 'white', 'tabbyGinger'], size: [1.08, 1.2], fluffy: true, tufts: true, ears: 1.05 },
+  'Burmese':           { weight: 1, coats: ['sable'], size: [0.9, 1.02], ears: 0.95 },
+  'Turkish Angora':    { weight: 0.8, coats: ['white', 'cream'], size: [0.88, 1.0], fluffy: true, slim: true, ears: 1.15 },
 };
 
 // Personality traits. Values are base chances (0..1) that grow with trust.
@@ -59,47 +75,135 @@ export const PERSONALITIES = {
   curious:    { label: 'Curious',    hiss: 0.05, purr: 0.35, play: 0.8,  pet: 0.75, learn: 0.85, walk: 0.85, explore: 0.85, knock: 0.45, hide: 0.02 },
 };
 
-export const ALLERGENS = ['chicken', 'fish', 'beef', 'grain'];
+export const ALLERGENS = ['chicken', 'fish', 'beef', 'grain', 'duck'];
 
 export const SCARS = [
   'Small scar on the left ear', 'Old scratch scar on the nose', 'Healed scar on the tail',
   'Scar on the right front paw', 'Notch in the right ear',
 ];
 
-export const ILLNESSES = ['a cold', 'an upset tummy', 'an ear infection', 'fleas', 'a sore paw', 'itchy eyes'];
+// Illnesses. Each one shows its own symptom at home, is found with one of the vet's
+// tools, and has its own treatment. `meds` is medicine to give at home afterwards.
+//   symptom: sneeze | vomit | headshake | scratch | limp | rub
+//   treat.kind: tap (tap a spot on the cat) | rub (scrub the whole cat)
+export const ILLNESSES = {
+  cold: {
+    name: 'a cold', symptom: 'sneeze', lines: ['Achoo!', '*sniff sniff*', 'Achoo!'], hint: 'keeps sneezing',
+    tool: 'thermo', finding: 'Temperature 39.7 °C: a fever and a runny nose. It is a cold.',
+    treat: { kind: 'tap', tool: 'spoon', target: 'mouth', taps: 3, verb: 'Give the cough syrup' },
+    meds: { name: 'cough syrup', doses: 2 },
+  },
+  tummy: {
+    name: 'an upset tummy', symptom: 'vomit', lines: ['*hurk*', 'blegh…'], hint: 'is throwing up',
+    tool: 'stetho', finding: 'Gurgle gurgle: the tummy is upset.',
+    treat: { kind: 'tap', tool: 'pill', target: 'mouth', taps: 2, verb: 'Give the tummy pill' },
+    meds: { name: 'tummy pills', doses: 2 },
+  },
+  ear: {
+    name: 'an ear infection', symptom: 'headshake', lines: ['*shake shake*', 'mrrr…'], hint: 'keeps shaking their head',
+    tool: 'otoscope', finding: 'The ear is red and sore inside: an ear infection.',
+    treat: { kind: 'tap', tool: 'drops', target: 'ear', taps: 3, verb: 'Put in the ear drops' },
+    meds: { name: 'ear drops', doses: 2 },
+  },
+  fleas: {
+    name: 'fleas', symptom: 'scratch', lines: ['*scratch scratch*', '*itch itch*'], hint: 'is scratching all the time',
+    tool: 'comb', finding: 'Fleas! Tiny jumping dots in the fur.',
+    treat: { kind: 'rub', tool: 'sponge', verb: 'Scrub with flea shampoo', particle: 'soap' },
+    meds: null,
+  },
+  paw: {
+    name: 'a sore paw', symptom: 'limp', lines: ['mew…', '*limps*'], hint: 'is limping',
+    tool: 'hands', finding: 'The front paw is swollen. It needs a bandage.',
+    treat: { kind: 'tap', tool: 'bandage', target: 'paw', taps: 4, verb: 'Wrap the bandage' },
+    meds: null, bandage: 3,
+  },
+  eyes: {
+    name: 'itchy eyes', symptom: 'rub', lines: ['*rubs eyes*', '*blink blink*'], hint: 'keeps rubbing their eyes',
+    tool: 'light', finding: 'Red, watery eyes: an eye infection.',
+    treat: { kind: 'tap', tool: 'drops', target: 'eyes', taps: 3, verb: 'Put in the eye drops' },
+    meds: { name: 'eye drops', doses: 2 },
+  },
+  allergy: {
+    name: 'an allergic reaction', symptom: 'scratch', lines: ['*itch itch*', 'mrrow…'], hint: 'is itchy after eating',
+    tool: 'hands', finding: 'Red, itchy skin: an allergic reaction to food.',
+    treat: { kind: 'tap', tool: 'syringe', target: 'back', taps: 1, verb: 'Give the allergy injection' },
+    meds: null,
+  },
+};
+// Illnesses a cat can catch by chance (allergies come from food).
+export const RANDOM_ILLNESSES = ['cold', 'tummy', 'ear', 'fleas', 'paw', 'eyes'];
 
+// The vet's exam tools and what they show on a healthy cat.
+export const VET_TOOLS = {
+  stetho:   { label: 'Stethoscope', verb: 'Listen to the heart', normal: 'Heart and tummy sound fine.' },
+  thermo:   { label: 'Thermometer', verb: 'Take the temperature', normal: 'Temperature 38.5 °C: normal.' },
+  otoscope: { label: 'Ear light', verb: 'Look in the ears', normal: 'The ears are clean.' },
+  light:    { label: 'Eye torch', verb: 'Check the eyes', normal: 'The eyes are bright and clear.' },
+  comb:     { label: 'Flea comb', verb: 'Comb the fur', normal: 'Clean fur: no fleas.' },
+  hands:    { label: 'Hands', verb: 'Feel the paws and skin', normal: 'Paws and skin feel fine.' },
+};
+export const CHECKUP_TOOLS = 4; // tools to use in a normal check-up
+
+// kind: food | bed | toy | furniture | extra. Furniture is placed in the house and the cats use it.
 export const SHOP_ITEMS = [
   { id: 'food-chicken', kind: 'food',  name: 'Chicken kibble',    price: 18, servings: 7, ingredients: ['chicken', 'grain'], color: '#f2c14e' },
   { id: 'food-salmon',  kind: 'food',  name: 'Salmon pâté',       price: 24, servings: 7, ingredients: ['fish'],             color: '#f08a7e' },
   { id: 'food-beef',    kind: 'food',  name: 'Beef chunks',       price: 22, servings: 7, ingredients: ['beef', 'grain'],    color: '#b5654a' },
   { id: 'food-turkey',  kind: 'food',  name: 'Grain-free turkey', price: 28, servings: 7, ingredients: ['turkey'],           color: '#8cc084' },
+  { id: 'food-tuna',    kind: 'food',  name: 'Tuna flakes',       price: 20, servings: 7, ingredients: ['fish'],             color: '#7fb3d5' },
+  { id: 'food-duck',    kind: 'food',  name: 'Duck & pea',        price: 26, servings: 7, ingredients: ['duck'],             color: '#c9a35a' },
+  { id: 'food-rabbit',  kind: 'food',  name: 'Rabbit stew',       price: 30, servings: 7, ingredients: ['rabbit'],           color: '#c98fb0' },
   { id: 'bed-cushion',  kind: 'bed',   name: 'Round cushion',     price: 35 },
   { id: 'bed-basket',   kind: 'bed',   name: 'Wicker basket',     price: 45 },
+  { id: 'bed-donut',    kind: 'bed',   name: 'Fluffy donut bed',  price: 50 },
   { id: 'bed-igloo',    kind: 'bed',   name: 'Cosy igloo',        price: 60 },
   { id: 'toy-yarn',     kind: 'toy',   name: 'Ball of yarn',      price: 5 },
+  { id: 'toy-ball',     kind: 'toy',   name: 'Bell ball',         price: 4 },
   { id: 'toy-mouse',    kind: 'toy',   name: 'Toy mouse',         price: 6 },
+  { id: 'toy-fish',     kind: 'toy',   name: 'Catnip fish',       price: 7 },
   { id: 'toy-wand',     kind: 'toy',   name: 'Feather wand',      price: 12 },
+  { id: 'toy-laser',    kind: 'toy',   name: 'Laser pointer',     price: 9 },
+  { id: 'furn-post',    kind: 'furniture', name: 'Scratching post', price: 30, room: 'living room', note: 'Saves your sofa' },
+  { id: 'furn-tree',    kind: 'furniture', name: 'Cat tree',        price: 75, room: 'living room', note: 'For climbing' },
+  { id: 'furn-tank',    kind: 'furniture', name: 'Fish tank',       price: 55, room: 'kitchen', note: 'Cat TV' },
+  { id: 'furn-tunnel',  kind: 'furniture', name: 'Crinkle tunnel',  price: 18, room: 'bedroom', note: 'Zoom through it' },
   { id: 'treats',       kind: 'extra', name: 'Cat treats',        price: 8,  servings: 10, ingredients: ['grain'] },
+  { id: 'catnip',       kind: 'extra', name: 'Catnip',            price: 6,  servings: 5 },
+  { id: 'collar',       kind: 'extra', name: 'Collar with bell',  price: 12 },
   { id: 'brush',        kind: 'extra', name: 'Grooming brush',    price: 10 },
   { id: 'harness',      kind: 'extra', name: 'Harness & leash',   price: 25 },
 ];
 
 export const itemById = (id) => SHOP_ITEMS.find((i) => i.id === id);
 
-export const TRICKS = ['Sit', 'High five', 'Spin', 'Come when called', 'Roll over', 'Jump through a hoop', 'Beg', 'Fetch'];
+// Tricks are taught with hand signals (up, down, circle, palm). `reps` is how many
+// correctly praised attempts the cat needs before it knows the trick.
+export const TRICKS = [
+  { name: 'Sit',                 signals: ['down', 'palm'],                 reps: 3, anim: 'sit' },
+  { name: 'High five',           signals: ['palm', 'up'],                   reps: 3, anim: 'highfive' },
+  { name: 'Spin',                signals: ['circle', 'circle'],             reps: 3, anim: 'spin' },
+  { name: 'Come when called',    signals: ['palm', 'down', 'palm'],         reps: 3, anim: 'come' },
+  { name: 'Roll over',           signals: ['down', 'circle', 'down'],       reps: 4, anim: 'roll' },
+  { name: 'Beg',                 signals: ['up', 'up', 'palm'],             reps: 4, anim: 'beg' },
+  { name: 'Jump through a hoop', signals: ['up', 'circle', 'up', 'palm'],   reps: 5, anim: 'jump' },
+  { name: 'Fetch',               signals: ['palm', 'down', 'circle', 'up'], reps: 5, anim: 'fetch' },
+];
+export const trickByName = (n) => TRICKS.find((t) => t.name === n);
 
 // Weekly missions. `metric` is a counter that resets every week.
 export const MISSIONS = [
   { id: 'tricks3', text: 'Teach your cat three new tricks',         metric: 'tricks',    target: 3 },
   { id: 'walk1',   text: 'Walk outside with your cat',              metric: 'walks',     target: 1 },
   { id: 'play3',   text: 'Play with your cat three times in a day', metric: 'play3days', target: 1 },
-  { id: 'pet10',   text: 'Pet your cat 10 times',                   metric: 'pets',      target: 10 },
+  { id: 'pet5',    text: 'Pet your cat 5 times',                    metric: 'pets',      target: 5 },
   { id: 'brush2',  text: 'Brush your cat twice',                    metric: 'brushes',   target: 2 },
   { id: 'feed5',   text: 'Feed your cat on 5 different days',       metric: 'fedDays',   target: 5 },
   { id: 'treat3',  text: 'Give your cat 3 treats',                  metric: 'treats',    target: 3 },
   { id: 'walk3',   text: 'Go on 3 walks with your cat',             metric: 'walks',     target: 3 },
   { id: 'play10',  text: 'Play with your cat 10 times',             metric: 'plays',     target: 10 },
   { id: 'explore5', text: 'Let your cat explore 5 different things in the house', metric: 'explores', target: 5 },
+  { id: 'show3',   text: 'Show off a trick 3 times',                metric: 'shows',     target: 3 },
+  { id: 'trick1',  text: 'Teach a cat one new trick',               metric: 'tricks',    target: 1 },
 ];
 
 // The first week always uses the three missions from the design document.

@@ -1,15 +1,25 @@
 // Kocie dni: scenes, UI and player actions.
-import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, itemById, NAMES } from './data.js';
+import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS } from './data.js';
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
-import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, VET_POSTER, VET_CABINET } from './art.js';
-import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat } from './state.js';
+import {
+  ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
+  BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, VET_POSTER, VET_CABINET,
+  FURNITURE, TOOLS, SIGNALS, BROOM, JUG, PUDDLE, TREAT, KIBBLE, CARRIER, CARRIER_BARS,
+} from './art.js';
+import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat, makeSick } from './state.js';
+import { $, sceneEl, modalRoot, modal, closeModal, toast, systemNotify, every, later, runCleanup, onCleanup, burst, wait } from './ui.js';
+import { trainTrick, playSession, strokeSession, medicineGame, vetTool, vetTreat } from './minigames.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand } from './util.js';
 
 let S = null;
-let cleanup = [];
-const $ = (sel, root = document) => root.querySelector(sel);
-const sceneEl = $('#scene');
-const modalRoot = $('#modal-root');
+// The selected cat: the one the panel, the object menu and care actions apply to.
+const cur = () => S.cats.find((c) => c.id === S.sel) || S.cats[0] || null;
+const catById = (id) => S.cats.find((c) => c.id === id);
+const select = (id) => { S.sel = id; save(S); };
+const firstCat = () => S.cats[0];
+const HEART = `<span class="fx-heart">${ICONS.heart}</span>`;
+const needsCare = (c) => !c.daily.fed || !c.daily.watered || !c.daily.played;
+const needsVet = (c) => c.sick || !c.vetDone || (c.nextVetDay && c.nextVetDay <= S.day && c.lastVetDay !== S.day);
 
 // ---------------------------------------------------------------------------
 // Boot
@@ -40,7 +50,7 @@ function catchUpRealDays() {
   const salary = msgs.filter((m) => m.startsWith('Your job paid')).length;
   const rest = [...new Set(msgs.filter((m) => !m.startsWith('Your job paid')))];
   const out = [`${n} day${n === 1 ? '' : 's'} passed while you were away.`, `Your job paid ${euro(salary * RULES.dailyIncome)}.`, ...rest.slice(-8)];
-  const urgent = rest.filter((m) => /vet|unwell|sick/i.test(m));
+  const urgent = rest.filter((m) => /vet|unwell|sick|Emergency/i.test(m));
   if (urgent.length) systemNotify(urgent[urgent.length - 1]);
   return out;
 }
@@ -51,8 +61,7 @@ function catchUpRealDays() {
 const SCENES = { asylum: renderAsylum, map: renderMap, vet: renderVet, shop: renderShop, home: renderHome };
 
 function go(name) {
-  cleanup.forEach((f) => f());
-  cleanup = [];
+  runCleanup();
   closeModal();
   S.scene = name;
   save(S);
@@ -63,23 +72,14 @@ function go(name) {
   sceneEl.scrollTop = 0;
 }
 
-function every(ms, fn) {
-  const t = setInterval(fn, ms);
-  cleanup.push(() => clearInterval(t));
-}
-function later(ms, fn) {
-  const t = setTimeout(fn, ms);
-  cleanup.push(() => clearTimeout(t));
-  return t;
-}
-
 let lastMoney = null;
 function updateChrome() {
-  const cat = S.cat;
+  const cat = cur();
   $('#hud').hidden = false;
   $('#hud-day').textContent = `Day ${S.day} · Week ${Math.floor((S.day - 1) / 7) + 1}`;
+  const more = S.cats.length > 1 ? ` · +${S.cats.length - 1} more` : '';
   $('#hud-cat').innerHTML = cat
-    ? `${h(cat.name)} · ${shortAge(cat)}${cat.sick ? ' · <span class="sick-tag">sick</span>' : ''}`
+    ? `${h(cat.name)} · ${shortAge(cat)}${cat.sick ? ' · <span class="sick-tag">sick</span>' : ''}${more}`
     : 'No cat yet';
   const money = $('#hud-money');
   money.innerHTML = `${ICONS.coin}<span>${euro(S.money)}</span>`;
@@ -103,20 +103,25 @@ function updateChrome() {
 }
 
 function objectiveText() {
-  const n = S.cat ? h(S.cat.name) : '';
+  const c = S.phase === 'free' ? cur() : firstCat();
+  const n = c ? h(c.name) : '';
   switch (S.phase) {
     case 'asylum': return 'Walk past the cages and click a cat to meet it.';
-    case 'toVet': return S.scene === 'vet' ? `Have the vet examine ${n}.` : `Take ${n} to the vet. Pick the vet on the map.`;
+    case 'toVet': return S.scene === 'vet' ? `Help the vet examine ${n}.` : `Take ${n} to the vet. Pick the vet on the map.`;
     case 'toHome': return `Take ${n} home.`;
     case 'toShop': return S.scene === 'shop' ? 'Buy food, a cat bed and a toy, then pay.' : `Leave ${n} at home and go to the supermarket.`;
     case 'unpack': return S.scene === 'home' ? 'Put down your stuff.' : 'Go home and put down your stuff.';
     case 'free': {
-      const d = S.daily;
+      const d = c.daily;
       const chip = (ok, label) => `<span class="chip ${ok ? 'ok' : ''}">${ok ? ICONS.check : ''}${label}</span>`;
       let extra = '';
-      if (S.cat.sick) extra = `<span class="chip warn">${n} is sick: visit the vet</span>`;
-      else if (S.cat.nextVetDay && S.cat.nextVetDay <= S.day) extra = '<span class="chip warn">Vet check-up due</span>';
-      return `<span class="obj-label">Today</span>${chip(d.played > 0, `Play${d.played ? ` ×${d.played}` : ''}`)}${chip(d.fed, 'Food')}${chip(d.watered, 'Water')}${extra}`;
+      if (c.sick) extra += `<button class="chip warn" data-vet="${c.id}">${n} is sick: go to the vet</button>`;
+      else if (c.meds && !d.medsGiven) extra += `<span class="chip warn">Medicine</span>`;
+      else if (!c.vetDone) extra += `<button class="chip warn" data-vet="${c.id}">First vet check-up</button>`;
+      else if (c.nextVetDay && c.nextVetDay <= S.day && c.lastVetDay !== S.day) extra += `<button class="chip warn" data-vet="${c.id}">Vet check-up due</button>`;
+      const others = S.cats.filter((x) => x !== c && (x.sick || needsCare(x)));
+      if (others.length) extra += `<span class="chip warn soft">${listJoin(others.map((x) => h(x.name)))} need${others.length === 1 ? 's' : ''} you too</span>`;
+      return `<span class="obj-label">${S.cats.length > 1 ? n : 'Today'}</span>${chip(d.played > 0, `Play${d.played ? ` ×${d.played}` : ''}`)}${chip(d.fed, 'Food')}${chip(d.watered, 'Water')}${extra}`;
     }
     default: return '';
   }
@@ -138,43 +143,10 @@ function setupNav() {
     else if (k === 'bag') showBag();
     else if (k === 'news') showNews();
   });
-}
-
-// ---------------------------------------------------------------------------
-// Modals and toasts
-// ---------------------------------------------------------------------------
-function modal(html, { cls = '', locked = false, onClose = null } = {}) {
-  modalRoot.innerHTML = `<div class="backdrop"><div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div></div>`;
-  const back = modalRoot.firstElementChild;
-  const m = back.firstElementChild;
-  const close = () => { closeModal(); onClose && onClose(); };
-  back.addEventListener('click', (e) => {
-    if (e.target === back && !locked) close();
-    if (e.target.closest('[data-close]')) close();
+  $('#objective').addEventListener('click', (e) => {
+    const v = e.target.closest('[data-vet]');
+    if (v) takeToVet(+v.dataset.vet);
   });
-  requestAnimationFrame(() => back.classList.add('show'));
-  return m;
-}
-function closeModal() {
-  modalRoot.innerHTML = '';
-}
-
-function toast(text, kind = '') {
-  const t = document.createElement('div');
-  t.className = `toast ${kind}`;
-  t.innerHTML = text;
-  const box = $('#toasts');
-  while (box.children.length >= 3) box.firstElementChild.remove();
-  box.appendChild(t);
-  setTimeout(() => t.classList.add('out'), 3200);
-  setTimeout(() => t.remove(), 3700);
-}
-
-function systemNotify(text) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  navigator.serviceWorker?.getRegistration().then((reg) => {
-    if (reg) reg.showNotification('Kocie dni', { body: text, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' });
-  }).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -206,19 +178,24 @@ function intro() {
 // ---------------------------------------------------------------------------
 function renderAsylum() {
   for (const c of S.shelter) c.mood = moodFor(c);
+  const visiting = S.phase === 'free';
   sceneEl.innerHTML = `
     <div class="asylum">
       <div class="asylum-sign">Cat Asylum</div>
+      ${visiting ? `<p class="asylum-note">You have ${S.cats.length} cat${S.cats.length === 1 ? '' : 's'}. Your house has room for ${RULES.maxCats}. ${S.shelter.length} cats are waiting for a home.</p>` : ''}
       <div class="corridor-wrap">
         <button class="walk walk-left" aria-label="Walk left">${ICONS.back}</button>
-        <div class="corridor" id="corridor">${S.shelter.map(cageHTML).join('')}</div>
+        <div class="corridor" id="corridor">${S.shelter.length ? S.shelter.map(cageHTML).join('') : '<p class="empty-cages">All the cages are empty today. New cats arrive every few days.</p>'}</div>
         <button class="walk walk-right" aria-label="Walk right">${ICONS.fwd}</button>
       </div>
       <p class="hint">Scroll or use the arrows to walk past the cages. Click a cat to meet it.</p>
+      ${visiting ? '<div class="row-center"><button class="btn primary" data-map>Back to the map</button></div>' : ''}
     </div>`;
   const corridor = $('#corridor');
   $('.walk-left').onclick = () => corridor.scrollBy({ left: -260, behavior: 'smooth' });
   $('.walk-right').onclick = () => corridor.scrollBy({ left: 260, behavior: 'smooth' });
+  const back = sceneEl.querySelector('[data-map]');
+  if (back) back.onclick = () => go('map');
   corridor.addEventListener('click', (e) => {
     const cage = e.target.closest('.cage');
     if (!cage) return;
@@ -260,7 +237,6 @@ function updateCage(cage, cat) {
 
 function inspectCat(cat, cage) {
   // Zoom the corridor in on the chosen cage, then show the info bubbles.
-  const corridor = $('#corridor');
   const r = cage.getBoundingClientRect();
   const cr = sceneEl.getBoundingClientRect();
   sceneEl.style.setProperty('--zx', `${r.left + r.width / 2 - cr.left}px`);
@@ -281,6 +257,7 @@ function inspectCat(cat, cage) {
       <button class="btn primary" data-adopt>Adopt for ${euro(cat.price)}</button>
     </div>`, { cls: 'inspect', onClose: () => sceneEl.classList.remove('zoomed') });
   m.querySelector('[data-adopt]').onclick = () => {
+    if (S.cats.length >= RULES.maxCats) return toast(`Your house is full: ${RULES.maxCats} cats is the most you can care for.`, 'warn');
     if (S.money < cat.price) return toast(`You need ${euro(cat.price)} but have ${euro(S.money)}.`, 'warn');
     if (cat.name) return confirmAdopt(cat, cat.name);
     askName(cat);
@@ -310,20 +287,28 @@ function askName(cat) {
 
 function confirmAdopt(cat, name) {
   sceneEl.classList.remove('zoomed');
-  adoptCat(S, cat, name);
+  const first = S.cats.length === 0;
+  const c = adoptCat(S, cat, name);
   notify(S, `You adopted ${name}.`, 'info');
   save(S);
-  toast(`You adopted <b>${h(name)}</b>! Now take ${h(name)} to the vet.`, 'good');
-  go('map');
+  if (first) {
+    toast(`You adopted <b>${h(name)}</b>! Now take ${h(name)} to the vet.`, 'good');
+    go('map');
+  } else {
+    toast(`<b>${h(name)}</b> is coming home with you! Book a first vet check-up soon.`, 'good');
+    arriving = c.id;
+    go('home');
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Map: always three places
+// Map
 // ---------------------------------------------------------------------------
-const PLACES = { home: 'Your house', vet: 'Vet', shop: 'Supermarket' };
+const PLACES = { home: 'Your house', vet: 'Vet', shop: 'Supermarket', asylum: 'Cat asylum' };
 
 function lockReason(dest) {
-  const n = S.cat?.name;
+  const n = firstCat()?.name;
+  if (dest === 'vet' && S.cats.some((c) => c.sick)) return null;
   switch (S.phase) {
     case 'toVet': return dest === 'vet' ? null : `First, take ${n} to the vet.`;
     case 'toHome': return dest === 'home' ? null : `Take ${n} home first.`;
@@ -334,17 +319,19 @@ function lockReason(dest) {
 }
 
 function renderMap() {
+  const asylum = S.phase === 'free';
+  const places = Object.entries(PLACES).filter(([k]) => k !== 'asylum' || asylum);
   sceneEl.innerHTML = `
-    <div class="map">
+    <div class="map ${asylum ? 'has-asylum' : ''}">
       <div class="clouds" aria-hidden="true"><i></i><i></i><i></i></div>
       <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        ${['edge', 'fill', 'dash'].map((c) => `<path class="${c}" d="M22 74 C35 60 40 40 50 28 M50 28 C60 40 66 62 78 74 M22 74 C40 82 60 82 78 74" />`).join('')}
+        ${['edge', 'fill', 'dash'].map((c) => `<path class="${c}" d="M22 74 C35 60 40 40 50 28 M50 28 C60 40 66 62 78 74 M22 74 C40 82 60 82 78 74${asylum ? ' M50 28 C62 22 72 26 80 33' : ''}" />`).join('')}
       </svg>
       <div class="pond" aria-hidden="true">${POND}</div>
       <div class="flowers" aria-hidden="true">${'<i></i>'.repeat(7)}</div>
       <div class="trees" aria-hidden="true">${[0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1].map((k) => `<i>${TREE(k)}</i>`).join('')}</div>
       <h2 class="map-title">Where to?</h2>
-      ${Object.entries(PLACES).map(([k, label]) => {
+      ${places.map(([k, label]) => {
         const lock = lockReason(k);
         return `<button class="place place-${k} ${lock ? 'locked' : ''}" data-dest="${k}">
           ${BUILDINGS[k]}<span>${lock ? ICONS.lock : ''}${label}</span></button>`;
@@ -355,106 +342,201 @@ function renderMap() {
     if (!b) return;
     const lock = lockReason(b.dataset.dest);
     if (lock) return toast(lock);
+    if (b.dataset.dest === 'vet') S.vetFor = (S.cats.find((c) => c.sick) || cur()).id;
     go(b.dataset.dest);
   });
 }
 
+// Pops a cat into the carrier and walks to the vet.
+function takeToVet(id) {
+  const cat = catById(id);
+  if (!cat) return;
+  select(id);
+  S.vetFor = id;
+  save(S);
+  const t = document.createElement('div');
+  t.className = 'travel';
+  t.innerHTML = `<div class="travel-carrier"><div class="tc-back">${CARRIER}</div><div class="tc-cat">${catSVG(cat, cat.sick ? 'sick' : 'calm', 'tr')}</div><div class="tc-bars">${CARRIER_BARS}</div></div><p>Off to the vet with ${h(cat.name)}…</p>`;
+  $('#app').appendChild(t);
+  setTimeout(() => { go('vet'); t.classList.add('out'); }, 1700);
+  setTimeout(() => t.remove(), 2400);
+}
+
 // ---------------------------------------------------------------------------
-// Vet
+// Vet: help examine the cat with the vet's tools, then do the treatment.
 // ---------------------------------------------------------------------------
 function renderVet() {
-  const cat = S.cat;
+  const cat = catById(S.vetFor) || S.cats.find((c) => c.sick) || cur();
+  S.vetFor = cat.id;
+  const picker = S.cats.length > 1
+    ? `<div class="vet-pick">Who are you bringing in? ${S.cats.map((c) => `<button class="pick-chip ${c.id === cat.id ? 'on' : ''}" data-who="${c.id}">${h(c.name)}${c.sick ? ' <b class="sick-tag">sick</b>' : !c.vetDone ? ' <small>new</small>' : ''}</button>`).join('')}</div>`
+    : '';
   sceneEl.innerHTML = `
     <div class="vet-room">
       <div class="vet-deco v-window" aria-hidden="true">${windowSVG('#8ec5d6', '#5f9fb3')}</div>
       <div class="vet-deco v-poster" aria-hidden="true">${VET_POSTER}</div>
       <div class="vet-deco v-cabinet" aria-hidden="true">${VET_CABINET}</div>
       <div class="vet-sign">${BUILDINGS.vet}<span>Vet clinic</span></div>
+      ${picker}
       <div class="vet-stage">
         <div class="vet-person">${VET}</div>
-        <div class="exam"><div class="exam-cat" style="--s:${cat.size}">${catSVG(cat, cat.sick ? 'sleep' : 'calm', 'v')}</div><div class="exam-table"></div></div>
+        <div class="exam"><div class="exam-cat" style="--s:${cat.size}">${catSVG(cat, cat.sick ? 'sick' : 'calm', 'v')}</div><div class="exam-table"></div></div>
       </div>
       <div class="card vet-panel" id="vet-panel"></div>
     </div>`;
-  const panel = $('#vet-panel');
-  if (cat.lastVetDay === S.day) {
-    panel.innerHTML = `<p class="speech">${h(cat.name)} already had a check-up today. Come back on <b>day ${cat.nextVetDay}</b>.</p>
-      <div class="row-end"><button class="btn primary" data-go="map">Open map</button></div>`;
-  } else {
-    const greet = cat.sick
-      ? `Oh dear, ${h(cat.name)} doesn't look well. Let me examine them.`
-      : cat.vetDone ? `Welcome back! Time for ${h(cat.name)}'s check-up.` : `Hello! So this is ${h(cat.name)}. Let's have a look.`;
-    panel.innerHTML = `<p class="speech">${greet}</p>
-      <div class="row-end"><button class="btn primary" id="exam-btn">Examine ${h(cat.name)}</button></div>`;
-    $('#exam-btn').onclick = examine;
-  }
-  panel.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
-}
-
-function examine() {
-  const cat = S.cat;
-  const panel = $('#vet-panel');
-  panel.innerHTML = '<p class="speech examining">Examining<span>.</span><span>.</span><span>.</span></p>';
-  $('.exam-cat').classList.add('being-examined');
-  later(1500, () => {
-    const first = !cat.vetDone;
-    const wasSick = cat.sick;
-    cat.vetDone = true;
-    cat.lastVetDay = S.day;
-    cat.nextVetDay = S.day + RULES.vetInterval;
-    if (wasSick) { cat.sick = null; cat.health = clamp(cat.health + 25, 0, 100); }
-    else cat.health = clamp(cat.health + 5, 0, 100);
-    S.vetPaper = { allergies: cat.hidden.allergies.slice() };
-    if (S.phase === 'toVet') S.phase = 'toHome';
-    notify(S, `Vet check-up done. Next visit: day ${cat.nextVetDay}.`, 'vet');
-    save(S);
-    updateChrome();
-    $('.exam-cat').classList.remove('being-examined');
-    $('.exam-cat').innerHTML = catSVG(cat, 'calm', 'v');
-    const risk = cat.hidden.sickRisk;
-    const canAskNotif = 'Notification' in window && Notification.permission === 'default';
-    panel.innerHTML = `
-      <h3>Check-up report · Day ${S.day}</h3>
-      <ul class="report">
-        <li><span>Scars</span><b>${cat.hidden.scars ? h(cat.hidden.scars) : 'No scars'}</b></li>
-        <li><span>Likely to get sick?</span><b class="risk risk-${risk}">${{ low: 'Unlikely (low risk)', medium: 'Sometimes (medium risk)', high: 'Likely (high risk)' }[risk]}</b></li>
-        <li><span>Today</span><b>${wasSick ? `Had ${h(wasSick)}: treated` : 'Healthy'}</b></li>
-        <li><span>Come back</span><b>Day ${cat.nextVetDay} (every ${RULES.vetInterval} days)</b></li>
-      </ul>
-      ${first ? `<p class="speech small">Here is a note with ${h(cat.name)}'s allergies. Keep it in mind when you buy food.</p>` : ''}
-      ${paperHTML()}
-      <div class="row-end">
-        ${canAskNotif ? '<button class="btn ghost" id="notif-btn">Turn on reminders</button>' : ''}
-        <button class="btn primary" data-go="map">${S.phase === 'toHome' ? `Take ${h(cat.name)} home` : 'Open map'}</button>
-      </div>`;
-    const nb = $('#notif-btn');
-    if (nb) nb.onclick = async () => {
-      const r = await Notification.requestPermission();
-      nb.remove();
-      toast(r === 'granted' ? 'Reminders are on.' : 'Reminders stay off. You will still see them in News.');
-    };
+  sceneEl.querySelector('.vet-pick')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-who]');
+    if (b) { S.vetFor = +b.dataset.who; select(S.vetFor); go('vet'); }
   });
+  const panel = $('#vet-panel');
+  panel.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+  const n = h(cat.name);
+  if (!cat.sick && cat.lastVetDay === S.day) {
+    panel.innerHTML = `<p class="speech">${n} already had a check-up today and is healthy. Come back on <b>day ${cat.nextVetDay}</b>, or straight away if ${n} gets sick.</p>
+      <div class="row-end"><button class="btn primary" data-go="map">Open map</button></div>`;
+    return;
+  }
+  const greet = cat.sick
+    ? `Oh dear, ${n} doesn't look well. You say ${n} ${ILLNESSES[cat.sick].hint}? Let's find out what's wrong. Pick a tool to examine ${n}.`
+    : cat.vetDone ? `Welcome back! Time for ${n}'s check-up. Use ${CHECKUP_TOOLS} of my tools to examine ${n}.` : `Hello! So this is ${n}. Let's have a good look: use ${CHECKUP_TOOLS} of my tools to examine ${n}.`;
+  examStage(cat, panel, greet);
 }
 
-function paperHTML() {
-  if (!S.vetPaper) return '';
-  const a = S.vetPaper.allergies;
-  return `<div class="paper"><b>Allergy note</b><br>${a.length ? `${h(S.cat.name)} is allergic to: <u>${listJoin(a)}</u>.` : `${h(S.cat.name)} has no known allergies.`}<span class="sig">Dr. Vet</span></div>`;
+function examStage(cat, panel, greet) {
+  const used = new Set();
+  const findings = [];
+  let busy = false;
+  const n = h(cat.name);
+  const draw = (speech) => {
+    panel.innerHTML = `<p class="speech">${speech}</p>
+      <div class="tool-tray">${Object.entries(VET_TOOLS).map(([k, t]) => `<button class="tool ${used.has(k) ? 'used' : ''}" data-tool="${k}" ${busy ? 'disabled' : ''}>${TOOLS[k]}<span>${t.verb}</span></button>`).join('')}</div>
+      <ul class="findings">${findings.map((f) => `<li class="${f.bad ? 'bad' : ''}">${f.bad ? '⚠️' : '✓'} ${h(f.text)}</li>`).join('')}</ul>
+      ${cat.sick ? '' : `<p class="small muted">${used.size}/${CHECKUP_TOOLS} checks done</p>`}`;
+  };
+  draw(greet);
+  panel.onclick = async (e) => {
+    const b = e.target.closest('[data-tool]');
+    if (!b || busy) return;
+    const k = b.dataset.tool;
+    busy = true;
+    used.add(k);
+    draw(`${VET_TOOLS[k].verb}…`);
+    const catEl = $('.exam-cat');
+    catEl.classList.add('being-examined');
+    await vetTool(catEl, k);
+    if (!catEl.isConnected) return;
+    catEl.classList.remove('being-examined');
+    busy = false;
+    const ill = cat.sick && ILLNESSES[cat.sick];
+    if (ill && k === ill.tool) {
+      findings.push({ text: ill.finding, bad: true });
+      draw(`Found it! ${n} has <b>${ill.name}</b>. Now you can help with the treatment.`);
+      panel.onclick = null;
+      panel.querySelectorAll('.tool').forEach((t) => { t.disabled = true; });
+      await wait(1400);
+      if (catEl.isConnected) treatStage(cat, panel, ill);
+      return;
+    }
+    findings.push({ text: VET_TOOLS[k].normal, bad: false });
+    if (!cat.sick && used.size >= CHECKUP_TOOLS) { panel.onclick = null; return checkupReport(cat, panel, findings); }
+    draw(cat.sick ? `${VET_TOOLS[k].normal} Hmm, that's not it. Try another tool. (${n} ${ill.hint}.)` : `${VET_TOOLS[k].normal} Next check?`);
+  };
+}
+
+async function treatStage(cat, panel, ill) {
+  const n = h(cat.name);
+  const id = cat.sick;
+  panel.innerHTML = `<p class="speech">${ill.treat.verb}. Go ahead, ${n} trusts you!</p><p class="treat-msg"></p>`;
+  const catEl = $('.exam-cat');
+  await vetTreat(catEl, cat, ill.treat, panel.querySelector('.treat-msg'));
+  if (!catEl.isConnected) return;
+  cat.sick = null;
+  cat.sickDays = 0;
+  cat.health = clamp(cat.health + 20, 0, 100);
+  cat.trust = clamp(cat.trust + 3, 0, 100);
+  if (ill.meds) cat.meds = { illness: id, name: ill.meds.name, left: ill.meds.doses };
+  if (ill.bandage) cat.bandage = ill.bandage;
+  markVisited(cat);
+  notify(S, `${cat.name} was treated for ${ill.name}.`, 'vet');
+  save(S);
+  updateChrome();
+  catEl.innerHTML = catSVG(cat, 'happy', 'v');
+  burst(catEl, catEl.clientWidth / 2, 20, HEART, 'heart', 4);
+  const after = ill.meds
+    ? `Give ${n} the <b>${ill.meds.name}</b> once a day for ${ill.meds.doses} days. Don't skip a day, or ${n} may get sick again.`
+    : ill.bandage ? `The bandage can come off in ${ill.bandage} days. ${n} will be fine.` : `${n} will feel better soon.`;
+  panel.innerHTML = `
+    <h3>Treatment done!</h3>
+    <p class="speech">Well done, you were a great help. ${after}</p>
+    ${paperHTML([cat])}
+    <div class="row-end"><button class="btn primary" data-go="${S.phase === 'toHome' ? 'map' : 'home'}">${S.phase === 'toHome' ? `Take ${n} home` : `Take ${n} home`}</button></div>`;
+}
+
+function markVisited(cat) {
+  cat.vetDone = true;
+  cat.lastVetDay = S.day;
+  cat.nextVetDay = S.day + RULES.vetInterval;
+  if (S.phase === 'toVet') S.phase = 'toHome';
+}
+
+function checkupReport(cat, panel, findings) {
+  const first = !cat.vetDone;
+  markVisited(cat);
+  cat.health = clamp(cat.health + 5, 0, 100);
+  notify(S, `${cat.name}'s check-up is done. Next visit: day ${cat.nextVetDay}.`, 'vet');
+  save(S);
+  updateChrome();
+  const catEl = $('.exam-cat');
+  catEl.innerHTML = catSVG(cat, 'happy', 'v');
+  const risk = cat.hidden.sickRisk;
+  const canAskNotif = 'Notification' in window && Notification.permission === 'default';
+  panel.innerHTML = `
+    <h3>Check-up report · Day ${S.day}</h3>
+    <ul class="report">
+      <li><span>Scars</span><b>${cat.hidden.scars ? h(cat.hidden.scars) : 'No scars'}</b></li>
+      <li><span>Likely to get sick?</span><b class="risk risk-${risk}">${{ low: 'Unlikely (low risk)', medium: 'Sometimes (medium risk)', high: 'Likely (high risk)' }[risk]}</b></li>
+      <li><span>Today</span><b>Healthy</b></li>
+      <li><span>Come back</span><b>Day ${cat.nextVetDay} (every ${RULES.vetInterval} days)</b></li>
+    </ul>
+    ${first ? `<p class="speech small">Here is a note with ${h(cat.name)}'s allergies. Keep it in mind when you buy food. If ${h(cat.name)} gets sick, come straight here.</p>` : ''}
+    ${paperHTML([cat])}
+    <div class="row-end">
+      ${canAskNotif ? '<button class="btn ghost" id="notif-btn">Turn on reminders</button>' : ''}
+      <button class="btn primary" data-go="${S.phase === 'toHome' || S.phase !== 'free' ? 'map' : 'home'}">${S.phase === 'toHome' ? `Take ${h(cat.name)} home` : S.phase === 'free' ? 'Go home' : 'Open map'}</button>
+    </div>`;
+  const nb = $('#notif-btn');
+  if (nb) nb.onclick = async () => {
+    const r = await Notification.requestPermission();
+    nb.remove();
+    toast(r === 'granted' ? 'Reminders are on.' : 'Reminders stay off. You will still see them in News.');
+  };
+}
+
+function paperHTML(cats = S.cats.filter((c) => c.vetDone)) {
+  cats = cats.filter((c) => c.vetDone);
+  if (!cats.length) return '';
+  const line = (c) => (c.hidden.allergies.length ? `${h(c.name)} is allergic to: <u>${listJoin(c.hidden.allergies)}</u>.` : `${h(c.name)} has no known allergies.`);
+  return `<div class="paper"><b>Allergy note${cats.length > 1 ? 's' : ''}</b><br>${cats.map(line).join('<br>')}<span class="sig">Dr. Vet</span></div>`;
 }
 
 // ---------------------------------------------------------------------------
 // Supermarket
 // ---------------------------------------------------------------------------
+const singular = (it) => it.kind === 'bed' || it.kind === 'furniture' || it.id === 'brush' || it.id === 'harness';
+const ownedItem = (it) => (it.id === 'brush' && S.owned.brush) || (it.id === 'harness' && S.owned.harness)
+  || (it.kind === 'furniture' && (S.home.furniture.includes(it.id) || S.bag.includes(it.id)));
+
 function renderShop() {
   const cart = [];
-  const sections = [['food', 'Cat food'], ['bed', 'Cat beds'], ['toy', 'Toys'], ['extra', 'Extras']];
+  const sections = [['food', 'Cat food'], ['bed', 'Cat beds'], ['toy', 'Toys'], ['furniture', 'Cat furniture'], ['extra', 'Treats, care and extras']];
   sceneEl.innerHTML = `
     <div class="shop">
       <div class="shop-main">
         <h2 class="shop-title">${BUILDINGS.shop}<span>Supermarket</span></h2>
         <div class="mobile-only">${paperHTML()}</div>
+        <nav class="aisles">${sections.map(([k, label]) => `<button data-aisle="${k}">${label}</button>`).join('')}</nav>
         ${sections.map(([k, label]) => `
-          <section><h3>${label}</h3><div class="shelf-row">
+          <section id="aisle-${k}"><h3>${label}</h3><div class="shelf-row">
             ${SHOP_ITEMS.filter((i) => i.kind === k).map(itemCard).join('')}
           </div></section>`).join('')}
       </div>
@@ -462,7 +544,7 @@ function renderShop() {
         ${S.phase === 'toShop' ? '<div class="shoplist"><b>Shopping list</b><ul id="shoplist"></ul></div>' : ''}
         <div class="desktop-only">${paperHTML()}</div>
         <details class="basket" ${matchMedia('(max-width: 760px)').matches ? '' : 'open'}>
-          <summary>Basket <span id="cart-count"></span></summary>
+          <summary>${ICONS.bag}Basket <span id="cart-count"></span></summary>
           <ul id="cart-items" class="cart-items"></ul>
         </details>
         <div class="pay-row">
@@ -487,18 +569,24 @@ function renderShop() {
     }
     sceneEl.querySelectorAll('.item-card').forEach((card) => {
       const it = itemById(card.dataset.id);
-      const owned = (it.id === 'brush' && S.owned.brush) || (it.id === 'harness' && S.owned.harness);
-      const inCart = cart.includes(it.id) && (it.kind === 'bed' || it.id === 'brush' || it.id === 'harness');
+      const owned = ownedItem(it);
+      const inCart = singular(it) && cart.includes(it.id);
       const btn = card.querySelector('button');
       btn.disabled = owned || inCart;
       btn.textContent = owned ? 'Owned' : inCart ? 'In basket' : 'Add';
     });
   };
 
+  sceneEl.querySelector('.aisles').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-aisle]');
+    if (b) $(`#aisle-${b.dataset.aisle}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   sceneEl.querySelector('.shop-main').addEventListener('click', (e) => {
     const b = e.target.closest('.item-card button');
     if (!b) return;
-    cart.push(b.closest('.item-card').dataset.id);
+    const card = b.closest('.item-card');
+    cart.push(card.dataset.id);
+    flyToBasket(card);
     refresh();
   });
   $('#cart-items').addEventListener('click', (e) => {
@@ -507,7 +595,7 @@ function renderShop() {
     cart.splice(+x.dataset.rm, 1);
     refresh();
   });
-  $('#pay').onclick = () => {
+  $('#pay').onclick = async () => {
     if (!cart.length) return toast('Your basket is empty.');
     const total = cart.reduce((s, id) => s + itemById(id).price, 0);
     if (S.phase === 'toShop') {
@@ -519,19 +607,44 @@ function renderShop() {
     S.bag.push(...cart);
     if (S.phase === 'toShop') S.phase = 'unpack';
     save(S);
-    toast(`Paid ${euro(total)}. Your things are in your bag: put them down at home.`, 'good');
+    // A little till receipt before leaving.
+    const r = modal(`<div class="receipt"><b>SUPERMARKET</b><ul>${cart.map((id) => `<li><span>${h(itemById(id).name)}</span><span>${euro(itemById(id).price)}</span></li>`).join('')}</ul><div class="r-total"><span>TOTAL</span><span>${euro(total)}</span></div><p>Thank you! Meow!</p></div>
+      <div class="row-end"><button class="btn primary" data-close>Go</button></div>`, { cls: 'receipt-modal', onClose: () => go('map') });
     cart.length = 0;
-    go('map');
+    updateChrome();
+    toast(`Paid ${euro(total)}. Your things are in your bag: put them down at home.`, 'good');
+    r.querySelector('[data-close]').focus();
   };
   refresh();
+}
+
+function flyToBasket(card) {
+  const art = card.querySelector('.item-art');
+  const target = $('.basket summary') || $('#pay');
+  const a = art.getBoundingClientRect(), t = target.getBoundingClientRect(), app = $('#app').getBoundingClientRect();
+  const f = document.createElement('div');
+  f.className = 'fly-item';
+  f.innerHTML = art.innerHTML;
+  f.style.left = `${a.left - app.left}px`; f.style.top = `${a.top - app.top}px`;
+  $('#app').appendChild(f);
+  requestAnimationFrame(() => {
+    f.style.transform = `translate(${t.left - a.left}px, ${t.top - a.top}px) scale(.3)`;
+    f.style.opacity = '.3';
+  });
+  setTimeout(() => f.remove(), 650);
+  target.classList.remove('bump'); void target.offsetWidth; target.classList.add('bump');
 }
 
 function itemCard(it) {
   const extra = it.kind === 'food'
     ? `<small>${it.servings} meals · contains ${listJoin(it.ingredients)}</small>`
     : it.id === 'treats' ? `<small>${it.servings} treats · contains ${listJoin(it.ingredients)}</small>`
+    : it.id === 'catnip' ? `<small>${it.servings} pinches · cats go wild</small>`
+    : it.id === 'collar' ? '<small>Your cat wears it</small>'
     : it.id === 'harness' ? '<small>Needed for walks</small>'
-    : it.id === 'brush' ? '<small>For grooming</small>' : '';
+    : it.id === 'brush' ? '<small>For grooming</small>'
+    : it.kind === 'furniture' ? `<small>${h(it.note)} · goes in the ${it.room}</small>`
+    : it.id === 'toy-laser' ? '<small>Super fast chasing</small>' : '';
   return `<div class="item-card" data-id="${it.id}">
     <div class="item-art">${itemSVG(it)}</div>
     <div class="item-name">${h(it.name)}</div>${extra}
@@ -542,7 +655,7 @@ function itemCard(it) {
 
 // ---------------------------------------------------------------------------
 // Home: three rooms side by side. The player walks through the house and
-// clicks objects to let the cat interact with them.
+// clicks objects to let the selected cat interact with them.
 // ---------------------------------------------------------------------------
 // The house is drawn in fixed design units (each room is 1000 x 450) and
 // scaled to the screen, so furniture and cat poses line up at any size.
@@ -552,13 +665,18 @@ const ROOMS = ['Living room', 'Kitchen', 'Bedroom'];
 const at = (room, x) => room * ROOM_W + x;
 const roomOf = (x) => clamp(Math.floor(x / ROOM_W), 0, ROOMS.length - 1);
 const SPOT = {
+  door: at(0, 40),
   window: at(0, 160), plant: at(0, 318), shelf: at(0, 452), toys: at(0, 520), sofa: at(0, 800), hide: at(0, 690),
-  cupboard: at(1, 286), foodBowl: at(1, 415), waterBowl: at(1, 505), table: at(1, 670), fridge: at(1, 800),
-  ownBed: at(2, 210), bed: at(2, 505), box: at(2, 675), wardrobe: at(2, 922),
+  post: at(0, 392), treeTop: at(0, 160),
+  cupboard: at(1, 286), foodBowl: at(1, 415), waterBowl: at(1, 505), table: at(1, 670), fridge: at(1, 800), tank: at(1, 150),
+  ownBed: at(2, 210), bed: at(2, 505), box: at(2, 675), wardrobe: at(2, 922), tunnelL: at(2, 300), tunnelR: at(2, 478),
 };
-let actor = null;
+const FURN_KEY = { 'furn-post': 'post', 'furn-tree': 'tree', 'furn-tank': 'tank', 'furn-tunnel': 'tunnel' };
+const hasFurn = (key) => S.home.furniture.some((id) => FURN_KEY[id] === key);
+let actors = [];
 let houseScale = 1;
 let viewRoom = 0;
+let arriving = null; // a newly adopted cat that walks in through the door
 
 // Clickable objects. An option either runs a care action (act) or lets the cat interact (spec).
 const interact = (verb, spec) => ({ label: `Let {n} ${verb}`, spec });
@@ -569,7 +687,7 @@ const OBJECTS = {
   shelf:     { name: 'Shelf', options: () => (S.home.vaseBroken ? [care('Tidy up the broken vase', 'tidy')] : [interact('jump onto the shelf', { spot: 'shelf', pose: 'on-shelf', trait: 'explore', line: 'mrrp!', knock: true })]) },
   shards:    { name: 'Broken vase', options: () => [care('Tidy up the pieces', 'tidy')] },
   toys:      { name: 'Toys', options: () => [care('Play together', 'play'), interact('play with the toy alone', { spot: 'toys', pose: 'pounce', trait: 'play', line: 'pounce!', toy: true })] },
-  sofa:      { name: 'Sofa', options: () => [interact('climb onto the sofa', { spot: 'sofa', pose: 'on-sofa', trait: 'explore', line: 'mrrp?', mood: 'purr' }), interact('scratch the sofa', { spot: 'hide', pose: 'shake', trait: 'play', line: '*scratch scratch*' })] },
+  sofa:      { name: 'Sofa', options: () => [interact('climb onto the sofa', { spot: 'sofa', pose: 'on-sofa', trait: 'explore', line: 'mrrp?', mood: 'purr' }), interact('scratch the sofa', { spot: 'hide', pose: 'scratching', trait: 'play', line: '*scratch scratch*', sofa: true })] },
   cupboard:  { name: 'Cupboard', options: () => [care('Look in the cupboard', 'pantry'), interact('explore the cupboard', { spot: 'cupboard', pose: 'in-cupboard', trait: 'hide', line: '*sniffs the food*', mood: 'calm' })] },
   foodBowl:  { name: 'Food bowl', options: () => [care('Fill the food bowl', 'feed')] },
   waterBowl: { name: 'Water bowl', options: () => [care('Fill the water bowl', 'water')] },
@@ -579,19 +697,29 @@ const OBJECTS = {
   bed:       { name: 'Cat bed', options: () => [interact('nap in the cat bed', { spot: 'bed', pose: 'in-bed', mood: 'sleep', ms: 8000 })] },
   box:       { name: 'Cardboard box', options: () => [interact('hide in the box', { spot: 'box', pose: 'in-box', trait: 'hide', line: '*peeks out*', mood: 'calm', trust: 3 })] },
   wardrobe:  { name: 'Wardrobe', options: () => [interact('explore the wardrobe', { spot: 'wardrobe', pose: 'in-wardrobe', trait: 'explore', line: '*rustle rustle*', mood: 'calm' })] },
+  post:      { name: 'Scratching post', options: () => [interact('scratch the post', { spot: 'post', pose: 'scratching', line: '*scratch scratch*', mood: 'happy' })] },
+  tree:      { name: 'Cat tree', options: () => [interact('climb the cat tree', { spot: 'treeTop', pose: 'on-tree', trait: 'explore', line: 'king of the house!', mood: 'happy', ms: 7000 })] },
+  tank:      { name: 'Fish tank', options: () => [interact('watch the fish', { spot: 'tank', line: '*chatters at the fish*', mood: 'calm', ms: 6000, tank: true })] },
+  tunnel:    { name: 'Crinkle tunnel', options: () => [interact('zoom through the tunnel', { tunnel: true, trait: 'play' })] },
+  mess:      { name: 'Mess', options: () => [care('Clean it up', 'clean')] },
 };
-// Objects the cat visits on its own, per room.
-const AUTO_EXPLORE = [['sofa', 'window', 'plant'], ['table', 'fridge', 'cupboard'], ['ownBed', 'wardrobe', 'box']];
+// Objects the cats visit on their own, per room.
+const autoExplore = (room) => [
+  ['sofa', 'window', 'plant', ...(hasFurn('post') ? ['post'] : []), ...(hasFurn('tree') ? ['tree', 'tree'] : [])],
+  ['table', 'fridge', 'cupboard', ...(hasFurn('tank') ? ['tank', 'tank'] : [])],
+  ['ownBed', 'wardrobe', 'box', ...(hasFurn('tunnel') ? ['tunnel'] : [])],
+][room];
 
 const obj = (key, cls, html) => `<div class="obj ${cls}" data-obj="${key}" role="button" tabindex="0" aria-label="${OBJECTS[key].name}">${html}</div>`;
 
 function renderHome() {
-  const cat = S.cat;
+  const first = firstCat();
   if (S.phase === 'toHome') {
     S.phase = 'toShop';
     save(S);
-    later(600, () => toast(`${h(cat.name)} is home! Leave ${h(cat.name)} here and go shopping.`, 'good'));
+    later(600, () => toast(`${h(first.name)} is home! Leave ${h(first.name)} here and go shopping.`, 'good'));
   }
+  const cat = cur();
   sceneEl.innerHTML = `
     <div class="house-nav">
       <button class="walk-btn" data-walk="-1" aria-label="Walk left">${ICONS.back}</button>
@@ -611,7 +739,9 @@ function renderHome() {
               <div class="deco d-lamp">${FLOOR_LAMP}</div>
               ${obj('window', 'o-window', WINDOW)}
               ${obj('shelf', 'o-shelf', `${SHELF}<div class="r-vase">${VASE}</div>`)}
+              ${obj('tree', 'o-tree', FURNITURE['furn-tree']())}
               ${obj('plant', 'o-plant', PLANT)}
+              ${obj('post', 'o-post', FURNITURE['furn-post']())}
               <div class="obj o-toys" data-obj="toys" id="toys" role="button" tabindex="0" aria-label="Toys"></div>
               ${obj('shards', 'o-shards', SHARDS)}
               ${obj('sofa', 'o-sofa', SOFA)}
@@ -623,6 +753,7 @@ function renderHome() {
               <div class="deco d-pendant">${PENDANT}</div>
               <div class="o-upper">${UPPER_CABINETS}</div>
               ${obj('cupboard', 'o-counter', COUNTER)}
+              ${obj('tank', 'o-tank', FURNITURE['furn-tank']('0 10 120 94'))}
               <div class="obj o-bowl o-food" data-obj="foodBowl" id="bowl-food" role="button" tabindex="0" aria-label="Food bowl"></div>
               <div class="obj o-bowl o-water" data-obj="waterBowl" id="bowl-water" role="button" tabindex="0" aria-label="Water bowl"></div>
               ${obj('table', 'o-table', TABLE)}
@@ -637,27 +768,37 @@ function renderHome() {
               <div class="obj o-catbed" data-obj="bed" id="bed" role="button" tabindex="0" aria-label="Cat bed"></div>
               ${obj('box', 'o-box', BOX)}
               ${obj('wardrobe', 'o-wardrobe', WARDROBE)}
+              ${obj('tunnel', 'o-tunnel', FURNITURE['furn-tunnel']())}
             </section>
-            <div class="actor" id="actor" style="--s:${cat.size}"><div class="say" id="say"></div><div class="zzz">z z z</div><div class="actor-cat"></div></div>
+            <div id="messes"></div>
+            <div class="house-fx" id="house-fx"></div>
           </div>
         </div>
       </div>
       <div class="obj-menu" id="obj-menu" hidden></div>
     </div>
-    <p class="house-hint">Walk through the house and tap things to let ${h(cat.name)} interact with them.</p>
+    <p class="house-hint">Walk through the house and tap things to let ${S.cats.length > 1 ? 'the selected cat' : h(cat.name)} use them. Tap a cat for quick actions.</p>
     <div class="card home-panel" id="home-panel"></div>`;
 
   drawFurniture();
-  const start = SPOT.toys - 120;
-  actor = { x: start, busyUntil: 0, el: $('#actor'), mood: null };
-  actor.el.style.left = `${start}px`;
-  setCatMood(cat.sick ? 'sleep' : 'calm');
+  actors = [];
+  S.cats.forEach((c, i) => {
+    const isNew = arriving === c.id;
+    const x = isNew ? SPOT.door : SPOT.toys - 120 + i * 170;
+    const a = new Actor(c, x);
+    actors.push(a);
+    if (isNew) later(500, () => { a.investigate(at(0, 420)); a.say('mrrp?'); later(2200, () => a.say('*sniff sniff*')); });
+  });
+  arriving = null;
   renderHomePanel();
   setupHouse();
-  every(3000, catBrain);
-  later(400, catBrain);
-  cleanup.push(() => { actor = null; });
+  every(3000, () => actors.forEach((a, i) => later(i * 700, () => a.brain())));
+  later(400, () => actors.forEach((a) => a.brain()));
+  onCleanup(() => { actors = []; });
 }
+
+const actorOf = (id) => actors.find((a) => a.id === id);
+const curActor = () => actorOf(S.sel) || actors[0];
 
 function setupHouse() {
   const house = $('#house');
@@ -675,7 +816,7 @@ function setupHouse() {
   fit();
   const ro = new ResizeObserver(fit);
   ro.observe(wrap);
-  cleanup.push(() => ro.disconnect());
+  onCleanup(() => ro.disconnect());
   centerOn(at(viewRoom, ROOM_W / 2), false);
 
   house.addEventListener('scroll', () => {
@@ -691,11 +832,13 @@ function setupHouse() {
     if (w) return centerOn(at(clamp(viewRoom + +w.dataset.walk, 0, ROOMS.length - 1), ROOM_W / 2));
     const r = e.target.closest('[data-room]');
     if (r) return centerOn(at(+r.dataset.room, ROOM_W / 2));
-    if (e.target.closest('[data-find]') && actor) centerOn(actor.x);
+    if (e.target.closest('[data-find]') && curActor()) centerOn(curActor().x);
   });
 
   wrap.addEventListener('click', (e) => {
     if (e.target.closest('#obj-menu')) return;
+    const a = e.target.closest('.actor');
+    if (a) return openCatMenu(+a.dataset.cat, a);
     const o = e.target.closest('.obj');
     if (o) openObjectMenu(o.dataset.obj, o);
     else closeObjectMenu();
@@ -722,7 +865,8 @@ function showRoomOf(x) {
 }
 
 function updateRoomTabs() {
-  const catRoom = actor ? roomOf(actor.x) : -1;
+  const a = curActor();
+  const catRoom = a ? roomOf(a.x) : -1;
   sceneEl.querySelectorAll('[data-room]').forEach((b) => {
     b.classList.toggle('on', +b.dataset.room === viewRoom);
     b.classList.toggle('has-cat', +b.dataset.room === catRoom);
@@ -737,21 +881,17 @@ function drawFurniture() {
   bed.innerHTML = S.home.bed ? itemSVG(itemById(S.home.bed)) : '';
   bed.hidden = !S.home.bed;
   const toys = $('#toys');
-  toys.innerHTML = S.home.toys.slice(-3).map((id) => `<div class="toy">${itemSVG(itemById(id))}</div>`).join('');
-  toys.hidden = !S.home.toys.length;
+  toys.innerHTML = S.home.toys.filter((id) => id !== 'toy-laser').slice(-3).map((id) => `<div class="toy">${itemSVG(itemById(id))}</div>`).join('');
+  toys.hidden = !toys.innerHTML;
   $('.r-vase').classList.toggle('gone', S.home.vaseBroken);
   $('.o-shards').classList.toggle('gone', !S.home.vaseBroken);
+  for (const key of ['post', 'tree', 'tank', 'tunnel']) $(`.o-${key}`).hidden = !hasFurn(key);
+  $('#messes').innerHTML = S.home.messes.map((m, i) => `<div class="obj o-mess" data-obj="mess" data-i="${i}" style="left:${m.x - 45}px" role="button" tabindex="0" aria-label="Mess">${PUDDLE}</div>`).join('');
 }
 
-// ---- object menu ---------------------------------------------------------
-function openObjectMenu(key, el) {
-  const def = OBJECTS[key];
-  if (!def || !actor) return;
-  const opts = def.options();
+// ---- object and cat menus -------------------------------------------------
+function placeMenu(menu, el) {
   const wrap = $('#house-wrap');
-  const menu = $('#obj-menu');
-  const n = h(S.cat.name);
-  menu.innerHTML = `<b>${def.name}</b>${opts.map((o, i) => `<button class="btn small ${o.act ? '' : 'let'}" data-opt="${i}">${o.label.replace('{n}', n)}</button>`).join('')}`;
   menu.hidden = false;
   menu.dataset.scroll = $('#house').scrollLeft;
   const r = el.getBoundingClientRect();
@@ -763,13 +903,42 @@ function openObjectMenu(key, el) {
   if (top < 8) top = clamp(r.top - wr.top + r.height / 2 - mh / 2, 8, wr.height - mh - 8);
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
+}
+
+function openObjectMenu(key, el) {
+  const def = OBJECTS[key];
+  if (!def || !curActor()) return;
+  const opts = def.options();
+  const menu = $('#obj-menu');
+  const n = h(cur().name);
+  menu.innerHTML = `<b>${def.name}</b>${opts.map((o, i) => `<button class="btn small ${o.act ? '' : 'let'}" data-opt="${i}">${o.label.replace('{n}', n)}</button>`).join('')}`;
+  placeMenu(menu, el);
   menu.onclick = (e) => {
     const b = e.target.closest('[data-opt]');
     if (!b) return;
     closeObjectMenu();
     const o = opts[+b.dataset.opt];
-    if (o.act) runAction(o.act);
+    if (o.act === 'clean') cleanMess(+el.dataset.i);
+    else if (o.act) runAction(o.act);
     else letCatInteract(key, o.spec);
+  };
+}
+
+function openCatMenu(id, el) {
+  const cat = catById(id);
+  if (!cat) return;
+  if (S.sel !== id) { select(id); afterAction(); }
+  const menu = $('#obj-menu');
+  const opts = [['pet', 'Pet'], ['play', 'Play'], ...(cat.tricks.length ? [['show', 'Show a trick']] : []), ['teach', 'Teach a trick'],
+    ...(S.pantry.treats ? [['treat', 'Give a treat']] : []), ...(cat.meds && !cat.daily.medsGiven ? [['meds', 'Give medicine']] : []), ...(cat.sick ? [['vet', 'Take to the vet']] : [])];
+  const status = cat.sick ? `<span class="sick-tag">sick: ${ILLNESSES[cat.sick].hint}</span>` : `${PERSONALITIES[cat.personality].label} · ${shortAge(cat)}`;
+  menu.innerHTML = `<b>${h(cat.name)}</b><small class="muted">${status}</small>${opts.map(([k, l]) => `<button class="btn small" data-a="${k}">${l}</button>`).join('')}`;
+  placeMenu(menu, el.querySelector('.actor-cat') || el);
+  menu.onclick = (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    closeObjectMenu();
+    runAction(b.dataset.a);
   };
 }
 
@@ -779,50 +948,51 @@ function closeObjectMenu() {
 }
 
 // Willingness to do something, from personality and trust.
-function wantChance(trait) {
-  const cat = S.cat;
+function wantChance(cat, trait) {
   if (!trait) return 0.92;
   if (trait === 'hide') return clamp(Math.max(willing(cat, 'explore'), PERSONALITIES[cat.personality].hide + 0.35), 0, 0.97);
   return Math.max(0.3, willing(cat, trait));
 }
 
 function letCatInteract(key, spec) {
-  const cat = S.cat;
+  const cat = cur();
+  const a = curActor();
   const n = h(cat.name);
-  if (!actor) return;
-  if (cat.sick && spec.mood !== 'sleep') return toast(`${n} is too sick for that. Visit the vet.`, 'warn');
-  if (!chance(wantChance(spec.trait))) {
+  if (!a) return;
+  if (cat.sick && spec.mood !== 'sleep') { a.symptom(); return toast(`${n} is too sick for that. Take ${n} to the vet.`, 'warn'); }
+  if (!chance(wantChance(cat, spec.trait))) {
     cat.trust = clamp(cat.trust + 1, 0, 100);
-    pose(); busy(4500);
-    if (cat.personality === 'shy') hideCat();
-    else if (cat.personality === 'aggressive') { setCatMood('hiss'); say('Hsss!'); }
-    else { setCatMood('calm'); say('…'); }
+    a.pose(); a.busy(4500);
+    if (cat.personality === 'shy') a.hide();
+    else if (cat.personality === 'aggressive') { a.setMood('hiss'); a.say('Hsss!'); }
+    else { a.setMood('calm'); a.say('…'); }
     toast(`${n} doesn't feel like it right now.`);
     afterAction();
     return;
   }
   if (spec.knock && !S.home.vaseBroken && chance(PERSONALITIES[cat.personality].knock + 0.15)) {
-    knockVase();
-    rewardExplore(key, spec);
+    a.knockVase();
+    rewardExplore(cat, key, spec);
     return;
   }
+  if (spec.tunnel) { a.zoomTunnel(); rewardExplore(cat, key, spec); return; }
+  if (spec.sofa && hasFurn('post')) toast(`${n} scratches the sofa… there's a scratching post right next to it!`);
   const x = SPOT[spec.spot];
-  pose(); setCatMood('calm');
-  busy(travelMs(x) + (spec.ms || 4500));
-  moveTo(x, () => {
-    pose(spec.pose || '');
-    setCatMood(spec.mood || 'happy');
-    if (spec.line) say(spec.line, 2200);
+  a.pose(); a.setMood('calm');
+  a.busy(a.travelMs(x) + (spec.ms || 4500));
+  a.moveTo(x, () => {
+    a.pose(spec.pose || '');
+    a.setMood(spec.mood || 'happy');
+    if (spec.line) a.say(spec.line, 2200);
     if (spec.toy) bounceToy();
-    rewardExplore(key, spec);
+    if (spec.tank) $('.o-tank')?.classList.add('watched');
+    rewardExplore(cat, key, spec);
   });
 }
 
-function rewardExplore(key, spec) {
-  const cat = S.cat;
-  S.daily.explored = S.daily.explored || [];
-  const firstToday = !S.daily.explored.includes(key);
-  if (firstToday) S.daily.explored.push(key);
+function rewardExplore(cat, key, spec) {
+  const firstToday = !cat.daily.explored.includes(key);
+  if (firstToday) cat.daily.explored.push(key);
   cat.happiness = clamp(cat.happiness + (firstToday ? 4 : 1), 0, 100);
   cat.trust = clamp(cat.trust + (spec.trust || 1), 0, 100);
   // The weekly mission counts different things explored.
@@ -834,10 +1004,11 @@ function rewardExplore(key, spec) {
   afterAction();
 }
 
+// ---- the panel under the house ----------------------------------------------
 function renderHomePanel() {
   const panel = $('#home-panel');
   if (!panel) return;
-  const cat = S.cat;
+  const cat = cur();
   const n = h(cat.name);
   let html = '';
 
@@ -852,28 +1023,47 @@ function renderHomePanel() {
   } else if (S.phase === 'free') {
     const bar = (label, v, cls) => `<div class="stat"><span>${label}</span><div class="bar"><i class="${cls}" style="width:${v}%"></i></div><b>${Math.round(v)}</b></div>`;
     const foodLeft = Object.values(S.pantry.foods).reduce((a, b) => a + b, 0);
+    const tabs = S.cats.length > 1 ? `<div class="cat-tabs">${S.cats.map((c) => `<button class="cat-tab ${c.id === cat.id ? 'on' : ''}" data-sel="${c.id}">
+        <span class="ct-face">${catSVG(c, c.sick ? 'sick' : 'calm', 'tab')}</span><span>${h(c.name)}</span>
+        ${c.sick ? '<i class="dot red" title="Sick"></i>' : needsCare(c) ? '<i class="dot" title="Needs care today"></i>' : ''}</button>`).join('')}</div>` : '';
+    const alerts = [];
+    if (cat.sick) {
+      const ill = ILLNESSES[cat.sick];
+      alerts.push(`<div class="alert"><span><b>${n} is ${cat.sickDays >= 2 ? 'very ' : ''}sick.</b> ${n} ${ill.hint}${cat.sickDays >= 2 ? " and can't get up" : ''}. It gets worse every day.</span><button class="btn small primary" data-act="vet">Take ${n} to the vet</button></div>`);
+    }
+    if (cat.meds) alerts.push(`<div class="alert soft"><span>${cat.daily.medsGiven ? `${n} had today's ${h(cat.meds.name)}.` : `${n} needs today's <b>${h(cat.meds.name)}</b>`} (${cat.meds.left} dose${cat.meds.left === 1 ? '' : 's'} left).</span>${cat.daily.medsGiven ? '' : '<button class="btn small primary" data-act="meds">Give medicine</button>'}</div>`);
+    if (!cat.vetDone && !cat.sick) alerts.push(`<div class="alert soft"><span>${n} needs a first check-up at the vet.</span><button class="btn small" data-act="vet">Go to the vet</button></div>`);
+    else if (!cat.sick && cat.nextVetDay && cat.nextVetDay <= S.day && cat.lastVetDay !== S.day) alerts.push(`<div class="alert soft"><span>${n}'s check-up is due.</span><button class="btn small" data-act="vet">Go to the vet</button></div>`);
+    if (S.home.messes.length) alerts.push(`<div class="alert soft"><span>There is a mess on the floor.</span><button class="btn small" data-act="clean">Clean up</button></div>`);
     html += `
+      ${tabs}
       <div class="home-grid">
         <div class="stats">
-          ${cat.sick ? `<p class="warn-line">${n} is sick with ${h(cat.sick)}. Take them to the vet.</p>` : ''}
           ${bar('Health', cat.health, 'health')}
           ${bar('Happiness', cat.happiness, 'happy')}
           ${bar('Trust', cat.trust, 'trust')}
-          <p class="small muted">${PERSONALITIES[cat.personality].label} · ${foodLeft} meal${foodLeft === 1 ? '' : 's'} left · ${S.pantry.treats} treat${S.pantry.treats === 1 ? '' : 's'}</p>
+          <p class="small muted">${PERSONALITIES[cat.personality].label} · ${foodLeft} meal${foodLeft === 1 ? '' : 's'} left · ${S.pantry.treats} treat${S.pantry.treats === 1 ? '' : 's'}${cat.tricks.length ? ` · knows ${cat.tricks.length} trick${cat.tricks.length === 1 ? '' : 's'}` : ''}</p>
         </div>
         <div class="actions">
+          ${alerts.join('')}
           ${actBtn('play', 'Play')}${actBtn('feed', 'Feed')}${actBtn('water', 'Water')}
           ${actBtn('pet', 'Pet')}${actBtn('teach', 'Teach a trick')}
+          ${cat.tricks.length ? actBtn('show', 'Show a trick') : ''}
           ${S.owned.brush ? actBtn('brush', 'Brush') : ''}
           ${S.pantry.treats ? actBtn('treat', 'Give a treat') : ''}
+          ${S.pantry.catnip ? actBtn('catnip', 'Give catnip') : ''}
           ${S.owned.harness ? actBtn('walk', 'Go for a walk') : ''}
           ${S.home.vaseBroken ? actBtn('tidy', 'Tidy up') : ''}
           <button class="btn sleep" data-act="sleep">${ICONS.moon} Sleep · next day</button>
         </div>
-      </div>`;
+      </div>
+      ${S.cats.length < RULES.maxCats ? `<p class="small muted adopt-hint">Room for more cats: visit the cat asylum on the map (${S.cats.length}/${RULES.maxCats}).</p>` : ''}`;
   }
   panel.innerHTML = html || `<p>${n} is settling in.</p>`;
   panel.onclick = onHomeClick;
+  const find = sceneEl.querySelector('[data-find]');
+  if (find) find.textContent = `Find ${cat.name}`;
+  actors.forEach((a) => a.el.classList.toggle('selected', a.id === S.sel && S.cats.length > 1));
 }
 
 const actBtn = (k, label) => `<button class="btn act" data-act="${k}">${label}</button>`;
@@ -882,6 +1072,8 @@ function onHomeClick(e) {
   if (e.target.closest('[data-unpack-all]')) return unpackAll();
   const u = e.target.closest('[data-unpack]');
   if (u) return unpack(+u.dataset.unpack);
+  const s = e.target.closest('[data-sel]');
+  if (s) { select(+s.dataset.sel); afterAction(); const a = curActor(); if (a) { centerOn(a.x); a.say('mrrp?'); } return; }
   const a = e.target.closest('[data-act]');
   if (a) runAction(a.dataset.act);
 }
@@ -890,11 +1082,13 @@ function onHomeClick(e) {
 function runAction(k) {
   const fn = ACTIONS[k];
   if (!fn) return;
-  if (actor) {
+  closeObjectMenu();
+  const a = curActor();
+  if (a) {
     if (k === 'feed') showRoomOf(SPOT.foodBowl);
     else if (k === 'water') showRoomOf(SPOT.waterBowl);
-    else if (k === 'play') showRoomOf(SPOT.toys);
-    else if (['pet', 'brush', 'treat', 'teach', 'walk'].includes(k)) showRoomOf(actor.x);
+    else if (k === 'tidy') showRoomOf(SPOT.shelf);
+    else if (['pet', 'brush', 'treat', 'teach', 'walk', 'show', 'catnip', 'meds', 'play'].includes(k)) showRoomOf(a.x);
   }
   fn();
 }
@@ -910,20 +1104,32 @@ function unpackAll() {
   toast('You put everything down.', 'good');
 }
 
+const COLLAR_COLORS = ['red', 'blue', 'pink', 'green'];
 function unpack(i, quiet = false) {
   const id = S.bag[i];
   const it = itemById(id);
   S.bag.splice(i, 1);
   let msg = '';
+  let goTo = null;
   if (it.kind === 'food') { S.pantry.foods[id] = (S.pantry.foods[id] || 0) + it.servings; msg = `${it.name} is in the kitchen cupboard.`; }
   else if (it.id === 'treats') { S.pantry.treats += it.servings; msg = 'Treats are in the kitchen cupboard.'; }
-  else if (it.kind === 'bed') { S.home.bed = id; msg = `You put the ${it.name.toLowerCase()} in the bedroom.`; }
-  else if (it.kind === 'toy') { S.home.toys.push(id); msg = `You put the ${it.name.toLowerCase()} in the living room.`; }
-  else if (it.id === 'brush') { S.owned.brush = true; msg = 'The brush is ready for grooming.'; }
+  else if (it.id === 'catnip') { S.pantry.catnip += it.servings; msg = 'Catnip is in the kitchen cupboard. Use it for a crazy cat moment.'; }
+  else if (it.kind === 'bed') { S.home.bed = id; msg = `You put the ${it.name.toLowerCase()} in the bedroom.`; goTo = SPOT.bed; }
+  else if (it.kind === 'toy') { S.home.toys.push(id); msg = `You put the ${it.name.toLowerCase()} in the living room.`; goTo = SPOT.toys; }
+  else if (it.kind === 'furniture') {
+    S.home.furniture.push(id);
+    msg = `You set up the ${it.name.toLowerCase()} in the ${it.room}.`;
+    goTo = { post: SPOT.post, tree: at(0, 190), tank: SPOT.tank, tunnel: SPOT.tunnelL }[FURN_KEY[id]];
+  } else if (it.id === 'collar') {
+    const who = [cur(), ...S.cats].find((c) => !c.collar) || cur();
+    who.collar = COLLAR_COLORS.find((c) => !S.cats.some((x) => x.collar === c)) || pick(COLLAR_COLORS);
+    msg = `You put the collar on ${who.name}. Jingle jingle!`;
+    actorOf(who.id)?.redraw();
+  } else if (it.id === 'brush') { S.owned.brush = true; msg = 'The brush is ready for grooming.'; }
   else if (it.id === 'harness') { S.owned.harness = true; msg = 'Harness and leash hung by the door. You can go for walks now.'; }
   if (!quiet) toast(msg);
   drawFurniture();
-  if (it.kind === 'bed' || it.kind === 'toy') later(300, () => { if (actor) investigate(it.kind === 'bed' ? SPOT.bed : SPOT.toys); });
+  if (goTo != null) later(300, () => { const a = curActor(); if (a) { a.investigate(goTo); showRoomOf(goTo); } });
   if (S.phase === 'unpack' && S.bag.length === 0) {
     S.phase = 'free';
     startWeek(S, Math.floor((S.day - 1) / 7) + 1);
@@ -936,7 +1142,8 @@ function unpack(i, quiet = false) {
 }
 
 function showWelcomeHome() {
-  const n = h(S.cat.name);
+  const cat = firstCat();
+  const n = h(cat.name);
   modal(`
     <h2>${n} has a home!</h2>
     <p>Now ${n} can explore the house, or just act like a cat. ${{
@@ -947,179 +1154,301 @@ function showWelcomeHome() {
       playful: `${n} is playful and loves toys.`,
       lazy: `${n} is lazy and loves a good nap.`,
       curious: `${n} is curious and will want to check out everything.`,
-    }[S.cat.personality]}</p>
+    }[cat.personality]}</p>
     <p><b>Every day</b>, come back to:</p>
-    <ul class="ticks"><li>Play with ${n}</li><li>Give ${n} food</li><li>Give ${n} water</li></ul>
-    <p>In between, walk through the living room, kitchen and bedroom and tap things to let ${n} interact with them.</p>
-    <p class="small muted">A new day starts each real day, or when you choose Sleep. ${n} ages one year every ${RULES.daysPerYear} days, needs the vet every ${RULES.vetInterval} days, and there are new missions every week.</p>
+    <ul class="ticks"><li>Play with ${n}: move the toy and let ${n} pounce</li><li>Give ${n} food</li><li>Give ${n} water</li></ul>
+    <p>Teach tricks with hand signals, pet and brush ${n} by stroking the fur, and tap things in the living room, kitchen and bedroom. If ${n} gets sick, you will see it: take ${n} to the vet.</p>
+    <p class="small muted">A new day starts each real day, or when you choose Sleep. ${n} ages one year every ${RULES.daysPerYear} days, needs the vet every ${RULES.vetInterval} days, and there are new missions every week. You can adopt up to ${RULES.maxCats} cats.</p>
     <div class="row-end"><button class="btn primary" data-close>Let's go</button></div>`);
 }
 
-// ---- cat behaviour at home -------------------------------------------------
-function setCatMood(m) {
-  if (!actor || actor.mood === m) return;
-  actor.mood = m;
-  const el = actor.el.querySelector('.actor-cat');
-  if (!el.querySelector('.cat-walk')) el.innerHTML = `<div class="cat-pose"></div><div class="cat-walk">${catWalkSVG(S.cat, 'h')}</div>`;
-  el.querySelector('.cat-pose').innerHTML = catSVG(S.cat, m, 'h');
-  actor.el.classList.toggle('sleeping', m === 'sleep');
-}
+// ---- cats at home ------------------------------------------------------------
+const POSES = ['behind', 'on-sofa', 'on-shelf', 'on-table', 'on-bigbed', 'on-tree', 'in-bed', 'in-box', 'in-wardrobe', 'in-cupboard', 'in-tunnel',
+  'eating', 'pounce', 'shake', 'scratching', 'sneeze', 'hunch', 'headshake', 'rub', 'zoomies'];
+const TRICK_ANIMS = TRICKS.map((t) => `do-${t.anim}`);
 
-function say(text, ms = 1800) {
-  if (!actor) return;
-  const el = $('#say');
-  el.textContent = text;
-  el.classList.add('show');
-  clearTimeout(say.t);
-  say.t = setTimeout(() => el && el.classList.remove('show'), ms);
-}
-
-const POSES = ['behind', 'on-sofa', 'on-shelf', 'on-table', 'on-bigbed', 'in-bed', 'in-box', 'in-wardrobe', 'in-cupboard', 'eating', 'pounce', 'trick', 'shake'];
-function pose(cls = '') {
-  if (!actor) return;
-  actor.el.classList.remove(...POSES);
-  if (cls) actor.el.classList.add(cls);
-}
-
-function travelMs(x) {
-  // Short trips at a stroll, long trips across rooms at a trot.
-  const d = actor ? Math.abs(x - actor.x) : 0;
-  return actor ? Math.max(350, Math.min(d / 0.25, 1200 + d / 0.7)) : 0;
-}
-
-function moveTo(x, then) {
-  if (!actor) return;
-  const ms = travelMs(x);
-  actor.el.style.transitionDuration = `${ms}ms`;
-  actor.el.classList.add('walking');
-  actor.el.classList.toggle('flip', x < actor.x);
-  actor.el.style.left = `${x}px`;
-  actor.x = x;
-  actor.busyUntil = Math.max(actor.busyUntil, Date.now() + ms + 2500);
-  const id = (actor.moveId = (actor.moveId || 0) + 1);
-  updateRoomTabs();
-  later(ms, () => {
-    if (!actor || actor.moveId !== id) return;
-    actor.el.classList.remove('walking');
-    then && then();
-  });
-}
-
-function busy(ms) { if (actor) actor.busyUntil = Date.now() + ms; }
-
-// Shy cats hide: behind the sofa, in the cupboard or in the box, whichever room they are in.
-function hideCat() {
-  const room = roomOf(actor ? actor.x : 0);
-  const [spot, cls] = room === 0 ? [SPOT.hide, 'behind'] : room === 1 ? [SPOT.cupboard, 'in-cupboard'] : [SPOT.box, 'in-box'];
-  moveTo(spot, () => { pose(cls); setCatMood('calm'); });
-}
-
-function investigate(x) {
-  pose();
-  setCatMood('calm');
-  busy(travelMs(x) + 2500);
-  moveTo(x, () => say('sniff sniff'));
-}
-
-function catBrain() {
-  if (!actor || Date.now() < actor.busyUntil || modalRoot.firstChild) return;
-  const cat = S.cat;
-  const p = PERSONALITIES[cat.personality];
-  const t = cat.trust / 100;
-  // Cats often follow you around; shy ones less so.
-  const room = chance(cat.personality === 'shy' ? 0.35 + t * 0.4 : 0.65) ? viewRoom : pick([0, 1, 2]);
-  const go = (x, ms, then) => { busy(travelMs(x) + ms); moveTo(x, then); };
-
-  if (cat.sick) {
-    const spot = S.home.bed ? SPOT.bed : SPOT.ownBed;
-    pose();
-    go(spot, 6000, () => { pose(S.home.bed ? 'in-bed' : 'on-bigbed'); setCatMood('sleep'); if (chance(0.4)) say('*cough*'); });
-    return;
+class Actor {
+  constructor(cat, x) {
+    this.id = cat.id;
+    this.x = x;
+    this.busyUntil = 0;
+    this.mood = null;
+    this.moveId = 0;
+    const el = document.createElement('div');
+    el.className = 'actor';
+    el.dataset.cat = cat.id;
+    el.style.setProperty('--s', cat.size);
+    el.style.left = `${x}px`;
+    el.innerHTML = `<div class="say"></div><div class="zzz">z z z</div><div class="sick-icon">${TOOLS.thermo}</div><div class="sel-mark">${ICONS.paw}</div>
+      <div class="actor-cat"><div class="cat-pose"></div><div class="cat-walk"></div></div><div class="actor-fx"></div>`;
+    $('#track').appendChild(el);
+    this.el = el;
+    this.redraw();
   }
-  if (S.phase === 'free' && !S.daily.fed && chance(0.25)) {
-    pose(); setCatMood('calm');
-    go(SPOT.foodBowl, 2500, () => say('Meow!'));
-    return;
-  }
-  const options = [
-    ['wander', 3],
-    ['sit', 2],
-    ['hide', p.hide * (1 - t) * 8],
-    ['knock', !S.home.vaseBroken && S.phase === 'free' && room === 0 ? p.knock * 2 : 0],
-    ['explore', p.explore * 3],
-    ['nap', cat.personality === 'lazy' ? 3 : 1],
-    ['toy', S.home.toys.length && room === 0 ? p.play * 2 : 0],
-    ['hiss', p.hiss * (1 - t) * 1.5],
-    ['purr', p.purr * 1.5],
-  ];
-  const total = options.reduce((s, [, w]) => s + w, 0);
-  let r = Math.random() * total;
-  let choice = 'wander';
-  for (const [k, w] of options) { if ((r -= w) < 0) { choice = k; break; } }
+  get cat() { return catById(this.id); }
+  alive() { return this.el.isConnected && !!this.cat; }
 
-  switch (choice) {
-    case 'wander':
-      pose(); setCatMood('calm');
-      go(at(room, rand(80, 920)), 1500);
-      break;
-    case 'sit':
-      pose(); setCatMood(chance(0.5) ? 'calm' : 'purr'); busy(3500);
-      break;
-    case 'hide':
-      setCatMood('calm'); busy(7000);
-      if (roomOf(actor.x) !== room) { go(at(room, 500), 6000, hideCat); } else hideCat();
-      break;
-    case 'knock':
-      knockVase();
-      break;
-    case 'explore': {
-      const key = pick(AUTO_EXPLORE[room]);
-      const spec = OBJECTS[key].options().find((o) => o.spec).spec;
-      pose(); setCatMood('calm');
-      go(SPOT[spec.spot], spec.ms || 4500, () => { pose(spec.pose || ''); setCatMood(spec.mood === 'sleep' ? 'sleep' : spec.mood || 'calm'); if (spec.line) say(spec.line, 2200); });
-      break;
+  redraw() {
+    const c = this.cat;
+    this.el.querySelector('.cat-walk').innerHTML = catWalkSVG(c, `h${c.id}`);
+    const m = this.mood || (c.sick ? 'sick' : 'calm');
+    this.mood = null;
+    this.setMood(m);
+  }
+  setMood(m) {
+    const c = this.cat;
+    if (!c) return;
+    if (m === 'calm' && c.sick) m = 'sick';
+    this.el.classList.toggle('sick', !!c.sick);
+    if (this.mood === m) return;
+    this.mood = m;
+    this.el.querySelector('.cat-pose').innerHTML = catSVG(c, m, `h${c.id}`);
+    this.el.classList.toggle('sleeping', m === 'sleep');
+  }
+  say(text, ms = 1800) {
+    const el = this.el.querySelector('.say');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this.sayT);
+    this.sayT = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  pose(cls = '') {
+    this.el.classList.remove(...POSES, ...TRICK_ANIMS);
+    if (cls) this.el.classList.add(cls);
+  }
+  travelMs(x) {
+    // Short trips at a stroll, long trips across rooms at a trot. Sick cats are slow.
+    const d = Math.abs(x - this.x);
+    const ms = Math.max(350, Math.min(d / 0.25, 1200 + d / 0.7));
+    return this.cat?.sick ? ms * 1.8 : ms;
+  }
+  moveTo(x, then) {
+    const ms = this.travelMs(x);
+    this.el.style.transitionDuration = `${ms}ms`;
+    this.el.classList.add('walking');
+    this.el.classList.toggle('limp', this.cat?.sick === 'paw' || this.cat?.bandage > 0);
+    this.el.classList.toggle('flip', x < this.x);
+    this.el.style.left = `${x}px`;
+    this.x = x;
+    this.busyUntil = Math.max(this.busyUntil, Date.now() + ms + 2500);
+    const id = ++this.moveId;
+    updateRoomTabs();
+    later(ms, () => {
+      if (!this.alive() || this.moveId !== id) return;
+      this.el.classList.remove('walking');
+      then && then();
+    });
+  }
+  busy(ms) { this.busyUntil = Date.now() + ms; }
+  go(x, ms, then) { this.busy(this.travelMs(x) + ms); this.moveTo(x, then); }
+
+  // Shy cats hide: behind the sofa, in the cupboard or in the box, whichever room they are in.
+  hide() {
+    const room = roomOf(this.x);
+    const [spot, cls] = room === 0 ? [SPOT.hide, 'behind'] : room === 1 ? [SPOT.cupboard, 'in-cupboard'] : [SPOT.box, 'in-box'];
+    this.moveTo(spot, () => { this.pose(cls); this.setMood('calm'); });
+  }
+  investigate(x) {
+    this.pose();
+    this.setMood('calm');
+    this.busy(this.travelMs(x) + 2500);
+    this.moveTo(x, () => this.say('sniff sniff'));
+  }
+  fx(html, cls, n = 1, dy = 0.45) {
+    const layer = this.el.querySelector('.actor-fx');
+    burst(layer, layer.clientWidth * 0.5, layer.clientHeight * dy, html, cls, n);
+  }
+
+  // A sick cat shows what is wrong with it.
+  symptom() {
+    const c = this.cat;
+    const ill = c.sick && ILLNESSES[c.sick];
+    if (!ill) return;
+    this.pose();
+    this.setMood('sick');
+    this.busy(3500);
+    const line = pick(ill.lines);
+    switch (ill.symptom) {
+      case 'sneeze':
+        this.pose('sneeze'); this.say(line);
+        later(350, () => this.fx('<b></b>', 'spray', 5, 0.42));
+        break;
+      case 'vomit':
+        this.pose('hunch'); this.say(line);
+        later(1100, () => {
+          if (!this.alive()) return;
+          if (S.home.messes.length < 3) {
+            S.home.messes.push({ x: Math.round(this.x + (this.el.classList.contains('flip') ? -60 : 60)) });
+            drawFurniture();
+            toast(`${h(c.name)} threw up! Clean up the mess.`, 'warn');
+            afterAction();
+          }
+          this.pose();
+        });
+        break;
+      case 'headshake':
+        this.pose('headshake'); this.say(line);
+        break;
+      case 'scratch':
+        this.pose('shake'); this.say(line);
+        this.fx('<b></b>', c.sick === 'fleas' ? 'flea' : 'itch', 4, 0.5);
+        break;
+      case 'limp':
+        this.say(line);
+        this.go(clamp(this.x + rand(-200, 200), at(roomOf(this.x), 80), at(roomOf(this.x), 920)), 1500);
+        break;
+      case 'rub':
+        this.pose('rub'); this.say(line);
+        break;
     }
-    case 'nap': {
-      const spot = S.home.bed && chance(0.7) ? 'bed' : 'ownBed';
-      setCatMood('calm');
-      go(SPOT[spot], 9000, () => { pose(spot === 'bed' ? 'in-bed' : 'on-bigbed'); setCatMood('sleep'); });
-      break;
-    }
-    case 'toy':
-      pose(); setCatMood('happy');
-      go(SPOT.toys, 2500, () => { pose('pounce'); bounceToy(); });
-      break;
-    case 'hiss':
-      pose(); setCatMood('hiss'); busy(2500); say('Hsss!');
-      later(1800, () => setCatMood('calm'));
-      break;
-    case 'purr':
-      pose(); setCatMood('purr'); busy(3000); say('prrr…');
-      break;
   }
-}
 
-function knockVase() {
-  pose(); setCatMood('calm'); busy(travelMs(SPOT.shelf) + 4500);
-  moveTo(SPOT.shelf, () => {
-    pose('on-shelf');
-    later(900, () => {
-      const vase = $('.r-vase');
-      if (!vase) return;
-      vase.classList.add('falling');
-      later(700, () => {
-        S.home.vaseBroken = true;
-        save(S);
-        vase.classList.remove('falling');
-        drawFurniture();
-        say('CRASH!', 1500);
-        setCatMood('happy');
-        toast(`${h(S.cat.name)} knocked the vase off the shelf!`, 'warn');
-        renderHomePanel();
-        later(1200, () => { pose(); });
+  brain() {
+    if (!this.alive() || Date.now() < this.busyUntil || modalRoot.firstChild) return;
+    const cat = this.cat;
+    const p = PERSONALITIES[cat.personality];
+    const t = cat.trust / 100;
+    const sel = this.id === S.sel;
+    // Cats often follow you around; shy ones less so.
+    const room = chance(cat.personality === 'shy' ? 0.35 + t * 0.4 : sel ? 0.65 : 0.4) ? viewRoom : pick([0, 1, 2]);
+
+    if (cat.sick) {
+      // Very sick cats stay in bed. Others rest, but keep showing their symptoms.
+      if (cat.sickDays >= 2 || chance(0.4)) {
+        const spot = S.home.bed ? SPOT.bed : SPOT.ownBed;
+        this.pose();
+        this.go(spot, 6000, () => { this.pose(S.home.bed ? 'in-bed' : 'on-bigbed'); this.setMood('sleep'); if (chance(0.5)) this.say(pick(ILLNESSES[cat.sick].lines)); });
+      } else this.symptom();
+      return;
+    }
+    if (S.phase === 'free' && !cat.daily.fed && chance(0.25)) {
+      this.pose(); this.setMood('calm');
+      this.go(SPOT.foodBowl + rand(-30, 30), 2500, () => this.say('Meow!'));
+      return;
+    }
+    const others = actors.filter((a) => a !== this);
+    const options = [
+      ['wander', 3],
+      ['sit', 2],
+      ['hide', p.hide * (1 - t) * 8],
+      ['knock', !S.home.vaseBroken && S.phase === 'free' && room === 0 ? p.knock * 2 : 0],
+      ['explore', p.explore * 3],
+      ['nap', cat.personality === 'lazy' ? 3 : 1],
+      ['toy', S.home.toys.length && room === 0 ? p.play * 2 : 0],
+      ['hiss', p.hiss * (1 - t) * 1.5],
+      ['purr', p.purr * 1.5],
+      ['social', others.length ? 1.5 : 0],
+    ];
+    const total = options.reduce((s, [, w]) => s + w, 0);
+    let r = Math.random() * total;
+    let choice = 'wander';
+    for (const [k, w] of options) { if ((r -= w) < 0) { choice = k; break; } }
+
+    switch (choice) {
+      case 'wander':
+        this.pose(); this.setMood('calm');
+        this.go(at(room, rand(80, 920)), 1500);
+        break;
+      case 'sit':
+        this.pose(); this.setMood(chance(0.5) ? 'calm' : 'purr'); this.busy(3500);
+        break;
+      case 'hide':
+        this.setMood('calm'); this.busy(7000);
+        if (roomOf(this.x) !== room) this.go(at(room, 500), 6000, () => this.hide()); else this.hide();
+        break;
+      case 'knock':
+        this.knockVase();
+        break;
+      case 'explore': {
+        const key = pick(autoExplore(room));
+        const spec = OBJECTS[key].options().find((o) => o.spec).spec;
+        if (spec.tunnel) { this.zoomTunnel(); break; }
+        this.pose(); this.setMood('calm');
+        this.go(SPOT[spec.spot], spec.ms || 4500, () => { this.pose(spec.pose || ''); this.setMood(spec.mood || 'calm'); if (spec.line) this.say(spec.line, 2200); });
+        break;
+      }
+      case 'nap': {
+        const spot = S.home.bed && chance(0.7) ? 'bed' : 'ownBed';
+        this.setMood('calm');
+        this.go(SPOT[spot], 9000, () => { this.pose(spot === 'bed' ? 'in-bed' : 'on-bigbed'); this.setMood('sleep'); });
+        break;
+      }
+      case 'toy':
+        this.pose(); this.setMood('happy');
+        this.go(SPOT.toys, 2500, () => { this.pose('pounce'); bounceToy(); });
+        break;
+      case 'hiss':
+        this.pose(); this.setMood('hiss'); this.busy(2500); this.say('Hsss!');
+        later(1800, () => this.setMood('calm'));
+        break;
+      case 'purr':
+        this.pose(); this.setMood('purr'); this.busy(3000); this.say('prrr…');
+        break;
+      case 'social': {
+        // Cats meet each other: a sniff, a head bump, or a grumpy hiss.
+        const o = pick(others);
+        const side = this.x < o.x ? -1 : 1;
+        this.pose(); this.setMood('calm');
+        this.go(o.x + side * 95, 3000, () => {
+          const grumpy = cat.personality === 'aggressive' && chance(0.6);
+          this.setMood(grumpy ? 'hiss' : 'happy');
+          this.say(grumpy ? 'Hsss!' : pick(['mrrp!', '*sniff*', '*head bump*']));
+          if (!grumpy) this.fx(HEART, 'heart', 1, 0.2);
+        });
+        break;
+      }
+    }
+  }
+
+  knockVase() {
+    this.pose(); this.setMood('calm'); this.busy(this.travelMs(SPOT.shelf) + 4500);
+    this.moveTo(SPOT.shelf, () => {
+      this.pose('on-shelf');
+      later(900, () => {
+        const vase = $('.r-vase');
+        if (!vase || S.home.vaseBroken) return;
+        vase.classList.add('falling');
+        later(700, () => {
+          S.home.vaseBroken = true;
+          save(S);
+          vase.classList.remove('falling');
+          drawFurniture();
+          this.say('CRASH!', 1500);
+          this.setMood('happy');
+          toast(`${h(this.cat.name)} knocked the vase off the shelf!`, 'warn');
+          renderHomePanel();
+          later(1200, () => this.pose());
+        });
       });
     });
-  });
+  }
+
+  zoomTunnel() {
+    const left = this.x < (SPOT.tunnelL + SPOT.tunnelR) / 2;
+    const [a, b] = left ? [SPOT.tunnelL, SPOT.tunnelR] : [SPOT.tunnelR, SPOT.tunnelL];
+    this.pose(); this.setMood('happy');
+    this.go(a, 4000, () => {
+      this.pose('in-tunnel');
+      const t = $('.o-tunnel');
+      t?.classList.add('rustle');
+      this.el.style.transitionDuration = '700ms';
+      this.el.classList.toggle('flip', b < a);
+      this.el.style.left = `${b}px`;
+      this.x = b;
+      later(750, () => { t?.classList.remove('rustle'); this.pose(); this.say('zoom!'); });
+    });
+  }
+
+  // Performs a known trick where the cat is.
+  doTrick(trick) {
+    this.pose();
+    this.setMood('happy');
+    this.busy(2600);
+    void this.el.offsetWidth;
+    this.el.classList.add(`do-${trick.anim}`);
+    this.say(`${trick.name}!`, 2000);
+    later(1800, () => { this.el.classList.remove(`do-${trick.anim}`); this.fx(HEART, 'heart', 2, 0.2); });
+  }
 }
 
 function bounceToy() {
@@ -1130,11 +1459,34 @@ function bounceToy() {
   t.classList.add('bounce');
 }
 
-// ---- player actions ---------------------------------------------------------
-function catBusyWith(ms) { busy(ms); }
+// A prop that does something in the house for a moment (pouring, sweeping, tossing).
+function houseProp(html, cls, x, ms) {
+  const fx = $('#house-fx');
+  if (!fx) return null;
+  const el = document.createElement('div');
+  el.className = `prop ${cls}`;
+  el.innerHTML = html;
+  el.style.left = `${x}px`;
+  fx.appendChild(el);
+  setTimeout(() => el.remove(), ms);
+  return el;
+}
+function pour(kind, color) {
+  const x = kind === 'food' ? SPOT.foodBowl : SPOT.waterBowl;
+  const el = houseProp(kind === 'food' ? itemSVG({ kind: 'food', color, ingredients: [''] }) : JUG, `pour pour-${kind}`, x - 10, 1500);
+  if (!el) return;
+  for (let i = 0; i < (kind === 'food' ? 10 : 1); i++) {
+    const d = document.createElement('i');
+    d.className = kind === 'food' ? 'kibble' : 'stream';
+    if (kind === 'food') { d.innerHTML = KIBBLE(color); d.style.animationDelay = `${300 + i * 80}ms`; d.style.setProperty('--dx', `${rand(-14, 14)}px`); }
+    el.appendChild(d);
+  }
+}
 
+// ---- player actions ---------------------------------------------------------
 const ACTIONS = {
   map: () => go('map'),
+  vet: () => takeToVet(cur().id),
 
   pantry() {
     const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
@@ -1143,21 +1495,22 @@ const ACTIONS = {
       <ul class="supplies">
         ${foods.length ? foods.map(([id, n]) => `<li>${h(itemById(id).name)}: ${n} meal${n === 1 ? '' : 's'}</li>`).join('') : '<li>No cat food</li>'}
         <li>Treats: ${S.pantry.treats}</li>
+        <li>Catnip: ${S.pantry.catnip}</li>
       </ul>
       ${paperHTML()}
       <div class="row-end"><button class="btn primary" data-close>Close</button></div>`);
   },
 
   feed() {
-    const cat = S.cat;
-    if (S.daily.fed) return toast(`${h(cat.name)} has already eaten today.`);
+    const cat = cur();
+    if (cat.daily.fed) return toast(`${h(cat.name)} has already eaten today.`);
     const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
     if (!foods.length) {
       if (S.bag.some((id) => itemById(id).kind === 'food')) return toast('Put down the food from your bag first.');
       return toast('You are out of cat food. Buy some at the supermarket.', 'warn');
     }
     if (foods.length === 1) return doFeed(foods[0][0]);
-    const m = modal(`<h2>Which food?</h2>${paperHTML()}<div class="choice-list">${foods.map(([id, n]) => {
+    const m = modal(`<h2>Which food for ${h(cat.name)}?</h2>${paperHTML([cat])}<div class="choice-list">${foods.map(([id, n]) => {
       const it = itemById(id);
       return `<button class="choice" data-food="${id}">${itemSVG(it)}<span><b>${h(it.name)}</b><small>Contains ${listJoin(it.ingredients)} · ${n} left</small></span></button>`;
     }).join('')}</div><div class="row-end"><button class="btn ghost" data-close>Cancel</button></div>`);
@@ -1168,232 +1521,354 @@ const ACTIONS = {
   },
 
   water() {
-    const cat = S.cat;
-    if (S.daily.watered) return toast(`${h(cat.name)}'s water bowl is already full.`);
-    S.home.waterBowl = 1;
-    S.daily.watered = true;
+    const cat = cur();
+    const a = curActor();
+    if (cat.daily.watered) return toast(`${h(cat.name)} has already had fresh water today.`);
+    cat.daily.watered = true;
     cat.health = clamp(cat.health + 3, 0, 100);
-    drawFurniture();
-    pose(); setCatMood('calm'); catBusyWith(4500);
-    moveTo(SPOT.waterBowl, () => { pose('eating'); say('lap lap lap'); later(2500, () => { pose(); setCatMood('purr'); S.home.waterBowl = 0.6; drawFurniture(); }); });
+    pour('water');
+    later(900, () => { S.home.waterBowl = 1; drawFurniture(); });
+    a.pose(); a.setMood('calm'); a.busy(6000);
+    later(700, () => a.moveTo(SPOT.waterBowl + 10, () => {
+      a.pose('eating'); a.say('lap lap lap');
+      a.fx('<b></b>', 'splash', 3, 0.9);
+      later(2500, () => { a.pose(); a.setMood('purr'); S.home.waterBowl = 0.6; drawFurniture(); });
+    }));
     afterAction();
   },
 
-  play() {
-    const cat = S.cat;
+  async play() {
+    const cat = cur();
+    const a = curActor();
     const n = h(cat.name);
     if (!S.home.toys.length) return toast('Put a toy down first. You can buy toys at the supermarket.', 'warn');
-    if (cat.sick) return toast(`${n} is too sick to play. Visit the vet.`, 'warn');
-    pose(); catBusyWith(4000);
-    moveTo(SPOT.toys, () => {
-      if (chance(willing(cat, 'play'))) {
-        S.daily.played++;
-        cat.happiness = clamp(cat.happiness + 8, 0, 100);
-        cat.trust = clamp(cat.trust + 4, 0, 100);
-        track(S, 'plays');
-        if (S.daily.played === 3) track(S, 'play3days');
-        setCatMood('happy'); pose('pounce'); bounceToy(); say(pick(['!!', 'pounce!', 'mrrrow!']));
-        toast(`You played with ${n}.`, 'good');
-      } else {
-        const p = cat.personality;
-        if (p === 'shy') { cat.trust = clamp(cat.trust + 3, 0, 100); setCatMood('calm'); hideCat(); toast(`${n} peeks at the toy but stays hidden. Shy cats need time: keep trying.`); }
-        else if (p === 'aggressive') { cat.trust = clamp(cat.trust + 1, 0, 100); setCatMood('hiss'); say('Hsss!'); pose('shake'); toast(`${n} swats at your hand and hisses.`); }
-        else if (p === 'lazy') { setCatMood('sleep'); say('*yawn*'); toast(`${n} yawns and ignores the toy.`); }
-        else { setCatMood('calm'); say('…'); toast(`${n} isn't in the mood right now. Try again.`); }
-      }
-      afterAction();
-    });
-  },
-
-  pet() {
-    const cat = S.cat;
-    const n = h(cat.name);
-    pose(); catBusyWith(3500);
-    if (chance(willing(cat, 'pet'))) {
-      cat.happiness = clamp(cat.happiness + 4, 0, 100);
-      cat.trust = clamp(cat.trust + 2, 0, 100);
-      track(S, 'pets');
-      setCatMood('purr'); say('prrrrr…');
-    } else if (cat.personality === 'aggressive') {
-      setCatMood('hiss'); pose('shake'); say('Hsss!');
-      toast(`${n} doesn't want to be touched right now.`);
-    } else {
+    if (cat.sick) { a?.symptom(); return toast(`${n} is too sick to play. Take ${n} to the vet.`, 'warn'); }
+    const { catches } = await playSession({ cat, toys: S.home.toys.filter((id, i, arr) => arr.indexOf(id) === i), willing: willing(cat, 'play') });
+    if (!catches) {
       cat.trust = clamp(cat.trust + 1, 0, 100);
-      setCatMood('calm');
-      hideCat();
-      toast(`${n} slips away from your hand.`);
+      toast(`${n} didn't catch the toy this time. Wiggle it near the floor, close to ${n}.`);
+      return afterAction();
     }
+    cat.daily.played++;
+    cat.happiness = clamp(cat.happiness + 4 + catches * 2, 0, 100);
+    cat.trust = clamp(cat.trust + 2 + catches, 0, 100);
+    track(S, 'plays');
+    if (cat.daily.played === 3) track(S, 'play3days');
+    toast(`You played with ${n}: ${catches} catch${catches === 1 ? '' : 'es'}!`, 'good');
+    if (a) { a.setMood('happy'); a.say(pick(['again!', 'mrrrow!', 'prrr'])); a.fx(HEART, 'heart', 2, 0.2); }
     afterAction();
   },
 
-  brush() {
-    const cat = S.cat;
-    const fluffy = ['Persian', 'Maine Coon'].includes(cat.breed);
-    pose(); catBusyWith(3500);
-    if (chance(willing(cat, 'pet') + (fluffy ? 0.1 : 0))) {
-      cat.happiness = clamp(cat.happiness + (fluffy ? 10 : 5), 0, 100);
+  async pet() {
+    const cat = cur();
+    const a = curActor();
+    const n = h(cat.name);
+    const { done, fill, swats } = await strokeSession({ cat, tool: 'hand', willing: willing(cat, 'pet') });
+    if (fill > 0.3) {
+      cat.happiness = clamp(cat.happiness + Math.round(fill * 6), 0, 100);
+      cat.trust = clamp(cat.trust + Math.round(fill * 3) - swats, 0, 100);
+      if (done) track(S, 'pets');
+      if (a) { a.setMood('purr'); a.say('prrrrr…'); a.fx(HEART, 'heart', 3, 0.2); }
+    } else if (swats && a) { a.setMood('hiss'); a.say('Hsss!'); }
+    if (done) toast(`${n} loved being petted.`, 'good');
+    afterAction();
+  },
+
+  async brush() {
+    const cat = cur();
+    const a = curActor();
+    const { done, fill } = await strokeSession({ cat, tool: 'brush', willing: willing(cat, 'pet') });
+    if (fill > 0.3) cat.happiness = clamp(cat.happiness + Math.round(fill * 8), 0, 100);
+    if (done) {
       track(S, 'brushes');
-      setCatMood('purr'); say(fluffy ? 'so fluffy…' : 'prrr…');
-      toast(`You brushed ${h(cat.name)}.`, 'good');
-    } else {
-      setCatMood('hiss'); say('Mrrow!');
-      toast(`${h(cat.name)} wriggles away from the brush.`);
+      toast(`${h(cat.name)}'s coat is shiny!`, 'good');
+      if (a) { a.setMood('purr'); a.say('so fluffy…'); a.el.classList.add('shiny'); later(2500, () => a.el.classList.remove('shiny')); }
     }
     afterAction();
   },
 
   treat() {
-    const cat = S.cat;
-    if (!S.pantry.treats) return;
+    const cat = cur();
+    const a = curActor();
+    if (!S.pantry.treats || !a) return;
     S.pantry.treats--;
     track(S, 'treats');
-    pose(); catBusyWith(3000);
-    if (allergyCheck(itemById('treats'))) { afterAction(); return; }
-    cat.happiness = clamp(cat.happiness + 6, 0, 100);
-    cat.trust = clamp(cat.trust + 6, 0, 100);
-    setCatMood('happy'); say('nom!');
+    a.pose(); a.busy(3200);
+    const el = houseProp(TREAT, 'toss', a.x, 900);
+    if (el) el.style.setProperty('--from', `${roomOf(a.x) * ROOM_W + ROOM_W * 0.5 - a.x}px`);
+    later(700, () => {
+      a.pose('pounce');
+      if (allergyCheck(cat, itemById('treats'))) { afterAction(); return; }
+      cat.happiness = clamp(cat.happiness + 6, 0, 100);
+      cat.trust = clamp(cat.trust + 6, 0, 100);
+      a.setMood('happy'); a.say('nom!');
+      afterAction();
+    });
     afterAction();
   },
 
-  teach() {
-    const cat = S.cat;
+  catnip() {
+    const cat = cur();
+    const a = curActor();
     const n = h(cat.name);
-    const left = TRICKS.filter((t) => !cat.tricks.includes(t));
+    if (!S.pantry.catnip || !a) return;
+    if (cat.daily.catnip) return toast(`${n} had catnip today already. Too much isn't good.`);
+    if (cat.sick) return toast(`${n} is too sick for catnip.`, 'warn');
+    S.pantry.catnip--;
+    cat.daily.catnip = true;
+    cat.happiness = clamp(cat.happiness + 15, 0, 100);
+    cat.trust = clamp(cat.trust + 3, 0, 100);
+    afterAction();
+    // Zoomies across the room, a roll, then a happy flop.
+    const room = roomOf(a.x);
+    a.setMood('happy'); a.say('!!!');
+    a.busy(9000);
+    a.pose('zoomies');
+    const path = [at(room, 880), at(room, 120), at(room, 700), at(room, 300)];
+    let i = 0;
+    const step = () => {
+      if (!a.alive()) return;
+      if (i < path.length) {
+        a.el.style.transitionDuration = '600ms';
+        a.el.classList.add('walking');
+        a.el.classList.toggle('flip', path[i] < a.x);
+        a.el.style.left = `${path[i]}px`;
+        a.x = path[i++];
+        later(620, step);
+      } else {
+        a.el.classList.remove('walking');
+        a.pose('do-roll');
+        a.say('prrrrrr!');
+        later(1400, () => { a.pose(); a.setMood('purr'); a.fx(HEART, 'heart', 3, 0.2); });
+      }
+    };
+    step();
+    toast(`${n} goes wild for the catnip!`, 'good');
+  },
+
+  teach() {
+    const cat = cur();
+    const n = h(cat.name);
+    const left = TRICKS.filter((t) => !cat.tricks.includes(t.name));
     if (!left.length) return toast(`${n} already knows every trick!`);
-    S.daily.lessons = S.daily.lessons || 0;
-    if (S.daily.lessons >= 5) return toast(`${n} is tired of lessons. Try again tomorrow.`);
+    if (cat.sick) return toast(`${n} is too sick to learn tricks. Visit the vet first.`, 'warn');
+    if (cat.daily.lessons >= RULES.trainingPerDay) return toast(`${n} is tired of lessons. Try again tomorrow.`);
+    const prog = cat.trickProgress || (cat.trickProgress = {});
     const m = modal(`
       <h2>Teach ${n} a trick</h2>
-      <p class="small muted">Known tricks: ${cat.tricks.length ? listJoin(cat.tricks) : 'none yet'}. Lessons left today: ${5 - S.daily.lessons}.</p>
-      ${S.pantry.treats ? `<label class="check"><input type="checkbox" id="use-treat" checked> Use a treat (better chance, ${S.pantry.treats} left)</label>` : '<p class="small muted">Tip: treats from the supermarket make training easier.</p>'}
-      <div class="trick-grid">${left.map((t) => `<button class="btn" data-trick="${t}">${t}</button>`).join('')}</div>
-      <div class="row-end"><button class="btn ghost" data-close>Done</button></div>`);
-    m.addEventListener('click', (e) => {
+      <p class="small muted">Show the hand signals, then praise ${n} the moment ${n} gets it right. Sessions left today: ${RULES.trainingPerDay - cat.daily.lessons}.</p>
+      ${cat.tricks.length ? `<p class="small">Known: <b>${listJoin(cat.tricks)}</b></p>` : ''}
+      <div class="trick-list">${left.map((t) => `<button class="trick-pick" data-trick="${h(t.name)}">
+          <b>${h(t.name)}</b>
+          <span class="sig-row">${t.signals.map((s) => `<i style="--c:${SIGNALS[s].color}">${SIGNALS[s].svg}</i>`).join('')}</span>
+          <span class="bar"><i style="width:${((prog[t.name] || 0) / t.reps) * 100}%"></i></span>
+          <small>${prog[t.name] || 0}/${t.reps} · ${t.signals.length <= 2 ? 'easy' : t.signals.length === 3 ? 'medium' : 'hard'}</small>
+        </button>`).join('')}</div>
+      <div class="row-end"><button class="btn ghost" data-close>Close</button></div>`);
+    m.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-trick]');
       if (!b) return;
-      const useTreat = $('#use-treat')?.checked;
       closeModal();
-      teachTrick(b.dataset.trick, useTreat);
+      const trick = trickByName(b.dataset.trick);
+      cat.daily.lessons++;
+      const res = await trainTrick({ cat, trick, progress: prog[trick.name] || 0, willing: willing(cat, 'learn'), treats: S.pantry.treats });
+      prog[trick.name] = res.reps;
+      S.pantry.treats -= res.treatsUsed;
+      for (let i = 0; i < res.treatsUsed; i++) track(S, 'treats');
+      cat.trust = clamp(cat.trust + 2, 0, 100);
+      if (res.learned) {
+        cat.tricks.push(trick.name);
+        delete prog[trick.name];
+        track(S, 'tricks');
+        notify(S, `${cat.name} learned a new trick: ${trick.name}.`, 'mission');
+        toast(`${n} learned <b>${h(trick.name)}</b>! Use “Show a trick” to show it off.`, 'good');
+        curActor()?.doTrick(trick);
+      }
+      afterAction();
     });
   },
 
-  walk() {
-    const cat = S.cat;
+  show() {
+    const cat = cur();
+    const a = curActor();
     const n = h(cat.name);
-    if (S.daily.walked) return toast(`You already went for a walk with ${n} today.`);
+    if (!cat.tricks.length || !a) return;
+    if (cat.sick) return toast(`${n} is too sick to do tricks.`, 'warn');
+    const m = modal(`<h2>Which trick should ${n} do?</h2><div class="trick-grid">${cat.tricks.map((t) => `<button class="btn" data-show="${h(t)}">${h(t)}</button>`).join('')}</div>
+      <div class="row-end"><button class="btn ghost" data-close>Cancel</button></div>`);
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-show]');
+      if (!b) return;
+      closeModal();
+      const trick = trickByName(b.dataset.show);
+      showRoomOf(a.x);
+      if (!chance(clamp(willing(cat, 'learn') + 0.45, 0, 0.97))) {
+        a.setMood('calm'); a.say('…'); a.busy(2500);
+        toast(`${n} pretends not to hear you. Cats!`);
+        return;
+      }
+      a.doTrick(trick);
+      cat.happiness = clamp(cat.happiness + 2, 0, 100);
+      track(S, 'shows');
+      afterAction();
+    });
+  },
+
+  async meds() {
+    const cat = cur();
+    if (!cat.meds || cat.daily.medsGiven) return;
+    const { given } = await medicineGame({ cat, meds: cat.meds });
+    if (!given) { cat.trust = clamp(cat.trust - 1, 0, 100); return afterAction(); }
+    cat.daily.medsGiven = true;
+    cat.meds.left--;
+    const a = curActor();
+    if (cat.meds.left <= 0) {
+      const n = cat.name;
+      cat.meds = null;
+      cat.happiness = clamp(cat.happiness + 10, 0, 100);
+      cat.health = clamp(cat.health + 10, 0, 100);
+      toast(`That was the last dose: ${h(n)} is completely better!`, 'good');
+      notify(S, `${n} finished the medicine and is healthy again.`, 'vet');
+      if (a) { a.setMood('happy'); a.say('prrr!'); a.fx(HEART, 'heart', 4, 0.2); }
+    } else {
+      toast(`Medicine given. ${cat.meds.left} more day${cat.meds.left === 1 ? '' : 's'} to go.`, 'good');
+      if (a) { a.setMood('calm'); a.say('*lick lick*'); }
+    }
+    afterAction();
+  },
+
+  walk() {
+    const cat = cur();
+    const n = h(cat.name);
+    if (cat.daily.walked) return toast(`You already went for a walk with ${n} today.`);
     if (cat.sick) return toast(`${n} is too sick for a walk.`, 'warn');
+    const a = curActor();
     if (!chance(willing(cat, 'walk'))) {
       cat.trust = clamp(cat.trust + 2, 0, 100);
-      pose(); catBusyWith(5000); hideCat();
+      if (a) { a.pose(); a.busy(5000); a.hide(); }
       toast(`${n} doesn't want to go outside yet. Build more trust and try again.`);
       afterAction();
       return;
     }
-    S.daily.walked = true;
+    cat.daily.walked = true;
     cat.happiness = clamp(cat.happiness + 10, 0, 100);
     cat.health = clamp(cat.health + 3, 0, 100);
     track(S, 'walks');
     afterAction();
-    const m = modal(`
-      <div class="walk-scene">
+    const event = pick([
+      ['butterfly', `${n} chased a butterfly!`],
+      ['bird', `${n} spotted a bird and made funny chattering noises.`],
+      ['flower', `${n} stopped to sniff every flower.`],
+    ]);
+    modal(`
+      <div class="walk-scene ev-${event[0]}">
         <div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div>
         <div class="wtree t1">${TREE(0)}</div><div class="wtree t2">${TREE(1)}</div><div class="wtree t3">${TREE(0)}</div>
-        <div class="path"></div>
+        <div class="path"></div><div class="walk-flowers"></div>
+        <div class="critter"></div>
         <div class="walkers"><div class="walker-person">${LEASH_PERSON}</div><div class="leash"></div><div class="walker-cat">${catWalkSVG(cat, 'w')}</div></div>
       </div>
-      <p class="center">You walked outside with ${n}. ${cat.personality === 'brave' || cat.personality === 'curious' ? `${n} loved exploring!` : `${n} enjoyed the fresh air.`}</p>
+      <p class="center">${event[1]} ${cat.personality === 'brave' || cat.personality === 'curious' ? `${n} loved exploring.` : `${n} enjoyed the fresh air.`}</p>
       <div class="row-end"><button class="btn primary" data-close>Back home</button></div>`, { cls: 'walk-modal' });
   },
 
   tidy() {
-    S.home.vaseBroken = false;
-    drawFurniture();
-    toast('You swept up the pieces and put a new vase on the shelf.');
-    afterAction();
+    showRoomOf(SPOT.shelf);
+    houseProp(BROOM, 'sweep', at(0, 450), 1600);
+    later(1500, () => {
+      S.home.vaseBroken = false;
+      drawFurniture();
+      toast('You swept up the pieces and put a new vase on the shelf.');
+      afterAction();
+    });
+  },
+
+  clean() {
+    if (S.home.messes.length) cleanMess(0);
   },
 
   sleep() {
-    const d = S.daily;
-    const n = h(S.cat.name);
     const missing = [];
-    if (!d.played) missing.push(`play with ${n}`);
-    if (!d.fed) missing.push(`give ${n} food`);
-    if (!d.watered) missing.push(`give ${n} water`);
-    if (!missing.length) return doSleep();
+    for (const c of S.cats) {
+      const d = c.daily;
+      const m = [];
+      if (!d.played) m.push('play');
+      if (!d.fed) m.push('food');
+      if (!d.watered) m.push('water');
+      if (c.meds && !d.medsGiven) m.push('medicine');
+      if (m.length) missing.push(`${h(c.name)}: ${listJoin(m)}`);
+    }
+    const sick = S.cats.filter((c) => c.sick);
+    if (!missing.length && !sick.length) return doSleep();
     const m = modal(`
       <h2>Go to sleep?</h2>
-      <p>You still need to ${listJoin(missing)} today. Skipping care makes ${n} less healthy and happy.</p>
+      ${missing.length ? `<p>Still to do today:</p><ul class="ticks">${missing.map((x) => `<li>${x}</li>`).join('')}</ul><p>Skipping care makes your cats less healthy and happy.</p>` : ''}
+      ${sick.length ? `<p class="warn-line">${listJoin(sick.map((c) => h(c.name)))} ${sick.length === 1 ? 'is' : 'are'} sick and will get worse overnight.</p>` : ''}
       <div class="row-end"><button class="btn ghost" data-close>Not yet</button><button class="btn primary" id="sleep-anyway">Sleep anyway</button></div>`);
     m.querySelector('#sleep-anyway').onclick = () => { closeModal(); doSleep(); };
   },
 };
 
+function cleanMess(i) {
+  const mess = S.home.messes[i];
+  if (!mess) return;
+  showRoomOf(mess.x);
+  houseProp(BROOM, 'sweep', mess.x - 10, 1600);
+  later(1500, () => {
+    S.home.messes.splice(S.home.messes.indexOf(mess), 1);
+    drawFurniture();
+    toast('All clean!');
+    afterAction();
+  });
+}
+
 function doFeed(id) {
-  const cat = S.cat;
+  const cat = cur();
+  const a = curActor();
   const it = itemById(id);
   S.pantry.foods[id]--;
   if (S.pantry.foods[id] <= 0) delete S.pantry.foods[id];
-  S.home.foodBowl = 1;
-  S.daily.fed = true;
+  cat.daily.fed = true;
   track(S, 'fedDays');
-  drawFurniture();
-  pose(); setCatMood('calm'); catBusyWith(5000);
-  moveTo(SPOT.foodBowl, () => {
-    pose('eating'); say('nom nom');
+  pour('food', it.color);
+  later(1100, () => { S.home.foodBowl = 1; drawFurniture(); });
+  a.pose(); a.setMood('calm'); a.busy(7000);
+  const nibble = cat.sick === 'tummy';
+  later(900, () => a.moveTo(SPOT.foodBowl - 10, () => {
+    a.pose('eating'); a.say(nibble ? '*sniff*… *nibble*' : 'nom nom');
+    if (!nibble) a.fx('<b></b>', 'crumb', 3, 0.9);
     later(2500, () => {
-      pose();
-      S.home.foodBowl = 0.25;
+      a.pose();
+      S.home.foodBowl = nibble ? 0.7 : 0.25;
       drawFurniture();
-      if (!allergyCheck(it)) {
+      if (nibble) toast(`${h(cat.name)} only nibbles: the upset tummy spoils the appetite.`);
+      else if (!allergyCheck(cat, it)) {
         cat.happiness = clamp(cat.happiness + 5, 0, 100);
         cat.health = clamp(cat.health + 4, 0, 100);
-        setCatMood('purr');
+        a.setMood('purr');
       }
       afterAction();
     });
-  });
+  }));
   afterAction();
 }
 
 // Returns true if the cat reacted to an allergen.
-function allergyCheck(item) {
-  const cat = S.cat;
+function allergyCheck(cat, item) {
   const hit = (item.ingredients || []).filter((x) => cat.hidden.allergies.includes(x));
   if (!hit.length) return false;
+  const a = actorOf(cat.id);
   cat.health = clamp(cat.health - 15, 5, 100);
   cat.happiness = clamp(cat.happiness - 10, 0, 100);
-  setCatMood('hiss'); pose('shake'); say('*scratch scratch*', 2200);
+  if (a) { a.setMood('hiss'); a.pose('shake'); a.say('*scratch scratch*', 2200); a.fx('<b></b>', 'itch', 4, 0.5); }
   const msg = `${cat.name} is allergic to ${listJoin(hit)}! Check the vet's allergy note.`;
   toast(h(msg), 'warn');
   notify(S, msg, 'sick');
-  if (chance(0.35) && !cat.sick) { cat.sick = 'an allergic reaction'; notify(S, `${cat.name} is sick from an allergic reaction. Visit the vet.`, 'sick'); }
+  if (chance(0.5) && makeSick(S, cat, 'allergy')) {
+    notify(S, `${cat.name} is sick from an allergic reaction. Visit the vet.`, 'sick');
+    later(2400, () => a?.redraw());
+  }
   return true;
-}
-
-function teachTrick(trick, useTreat) {
-  const cat = S.cat;
-  const n = h(cat.name);
-  S.daily.lessons = (S.daily.lessons || 0) + 1;
-  let p = willing(cat, 'learn') * 0.75;
-  if (useTreat && S.pantry.treats > 0) {
-    S.pantry.treats--;
-    track(S, 'treats');
-    p += 0.25;
-    if (allergyCheck(itemById('treats'))) p -= 0.25;
-  }
-  pose(); catBusyWith(3500);
-  if (chance(clamp(p, 0.05, 0.95))) {
-    cat.tricks.push(trick);
-    cat.trust = clamp(cat.trust + 3, 0, 100);
-    track(S, 'tricks');
-    pose('trick'); setCatMood('happy'); say(`${trick}!`);
-    toast(`${n} learned a new trick: <b>${trick}</b>!`, 'good');
-  } else {
-    cat.trust = clamp(cat.trust + 1, 0, 100);
-    setCatMood('calm'); say('?');
-    toast(`${n} doesn't get "${trick}" yet. Try again.`);
-  }
-  afterAction();
 }
 
 function doSleep() {
@@ -1408,17 +1883,22 @@ function doSleep() {
     night.classList.add('out');
     setTimeout(() => night.remove(), 900);
     showMorning(msgs);
-    const urgent = msgs.filter((m) => /vet|unwell|sick/i.test(m));
+    const urgent = msgs.filter((m) => /vet|unwell|sick|Emergency/i.test(m));
     if (urgent.length && document.hidden) systemNotify(urgent[0]);
   }, 1400);
 }
 
 function showMorning(msgs, away = false) {
-  modal(`
+  const sick = S.phase === 'free' ? S.cats.filter((c) => c.sick) : [];
+  const m = modal(`
     <h2>Good morning! Day ${S.day}</h2>
-    <ul class="morning">${msgs.map((m) => `<li>${h(m)}</li>`).join('')}</ul>
-    ${S.cat && (S.phase === 'free') ? `<p class="small muted">Today: play with ${h(S.cat.name)}, give food and give water.</p>` : ''}
-    <div class="row-end"><button class="btn primary" data-close>Start the day</button></div>`, { cls: away ? 'away' : '' });
+    <ul class="morning">${msgs.map((t) => `<li class="${/sick|unwell|Emergency|vet/i.test(t) ? 'bad' : ''}">${h(t)}</li>`).join('')}</ul>
+    ${S.cats.length && S.phase === 'free' ? `<p class="small muted">Today: play, food and water for ${listJoin(S.cats.map((c) => h(c.name)))}.</p>` : ''}
+    <div class="row-end">${sick.map((c) => `<button class="btn" data-vet="${c.id}">Take ${h(c.name)} to the vet</button>`).join('')}<button class="btn primary" data-close>Start the day</button></div>`, { cls: away ? 'away' : '' });
+  m.addEventListener('click', (e) => {
+    const v = e.target.closest('[data-vet]');
+    if (v) { closeModal(); takeToVet(+v.dataset.vet); }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1447,32 +1927,38 @@ function showMissions() {
     <div class="row-end"><button class="btn primary" data-close>Close</button></div>`);
 }
 
-function showBag() {
-  const cat = S.cat;
-  const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
+function catCard(cat) {
   const daysToBirthday = RULES.daysPerYear - cat.ageDays;
-  const m = modal(`
-    <h2>Your bag</h2>
-    <div class="cat-card">
-      <div class="cat-card-art">${catSVG(cat, 'calm', 'b')}</div>
+  return `<div class="cat-card">
+      <div class="cat-card-art">${catSVG(cat, cat.sick ? 'sick' : 'calm', `b${cat.id}`)}</div>
       <dl>
         <dt>Name</dt><dd>${h(cat.name)}</dd>
         <dt>Age</dt><dd>${ageLabel(cat)} · next birthday in ${daysToBirthday} day${daysToBirthday === 1 ? '' : 's'}</dd>
         <dt>Race</dt><dd>${raceLabel(cat)}</dd>
         <dt>Personality</dt><dd>${PERSONALITIES[cat.personality].label}</dd>
+        ${cat.sick ? `<dt>Health</dt><dd class="sick-tag">Sick: ${h(ILLNESSES[cat.sick].hint)}</dd>` : ''}
         ${cat.vetDone ? `<dt>Scars</dt><dd>${cat.hidden.scars ? h(cat.hidden.scars) : 'None'}</dd>
         <dt>Sick risk</dt><dd>${cap(cat.hidden.sickRisk)}</dd>
         <dt>Next vet visit</dt><dd>Day ${cat.nextVetDay}</dd>` : '<dt>Vet</dt><dd>Not examined yet</dd>'}
         <dt>Tricks</dt><dd>${cat.tricks.length ? listJoin(cat.tricks) : 'None yet'}</dd>
       </dl>
-    </div>
+    </div>`;
+}
+
+function showBag() {
+  const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
+  const m = modal(`
+    <h2>Your bag</h2>
+    ${S.cats.map(catCard).join('')}
     ${paperHTML()}
     <h3>Supplies</h3>
     <ul class="supplies">
       ${foods.length ? foods.map(([id, n]) => `<li>${h(itemById(id).name)}: ${n} meal${n === 1 ? '' : 's'}</li>`).join('') : '<li>No cat food</li>'}
       <li>Treats: ${S.pantry.treats}</li>
+      ${S.pantry.catnip ? `<li>Catnip: ${S.pantry.catnip}</li>` : ''}
       ${S.owned.brush ? '<li>Grooming brush</li>' : ''}
       ${S.owned.harness ? '<li>Harness &amp; leash</li>' : ''}
+      ${S.home.furniture.map((id) => `<li>${h(itemById(id).name)}</li>`).join('')}
       ${S.bag.length ? `<li>Not put down yet: ${listJoin(S.bag.map((id) => itemById(id).name))}</li>` : ''}
     </ul>
     <div class="row-between">
@@ -1480,7 +1966,7 @@ function showBag() {
       <button class="btn primary" data-close>Close</button>
     </div>`);
   m.querySelector('#new-game').onclick = () => {
-    const c = modal(`<h2>Start a new game?</h2><p>This deletes your progress with ${h(cat.name)}.</p>
+    const c = modal(`<h2>Start a new game?</h2><p>This deletes your progress with ${listJoin(S.cats.map((x) => h(x.name)))}.</p>
       <div class="row-end"><button class="btn ghost" data-close>Cancel</button><button class="btn primary danger" id="confirm-new">Start over</button></div>`);
     c.querySelector('#confirm-new').onclick = () => {
       clearSave();
@@ -1512,6 +1998,6 @@ function registerServiceWorker() {
 }
 
 // Debug hook for testing in the browser console.
-window.__gameOfCat = { get state() { return S; }, go, save: () => save(S) };
+window.__gameOfCat = { get state() { return S; }, go, save: () => save(S), cur, actors: () => actors };
 
 boot();
