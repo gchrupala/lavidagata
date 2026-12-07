@@ -51,8 +51,8 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | `index.html`, `styles.css` | App shell and styles |
 | `js/main.js` | Scenes (asylum, map, vet, shop, house), clickable objects, cat behaviour, UI and player actions |
 | `js/state.js` | Save/load, daily simulation, missions |
-| `js/cats.js` | Cat generation and procedural SVG drawing |
-| `js/art.js` | Icons, furniture, shop items and buildings (SVG) |
+| `js/cats.js` | Cat generation and procedural SVG drawing: sitting, walking (side view) and curled up asleep |
+| `js/art.js` | Icons, furniture, decorations, shop items, people, buildings and map scenery (SVG with gradients) |
 | `js/data.js` | Rules, breeds, coats, personalities, shop items, tricks, missions |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA manifest, offline service worker, app icons |
 

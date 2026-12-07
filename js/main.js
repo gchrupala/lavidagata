@@ -1,7 +1,7 @@
 // Kocie dni: scenes, UI and player actions.
 import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, itemById, NAMES } from './data.js';
-import { catSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
-import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME } from './art.js';
+import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
+import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, VET_POSTER, VET_CABINET } from './art.js';
 import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat } from './state.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand } from './util.js';
 
@@ -336,10 +336,13 @@ function lockReason(dest) {
 function renderMap() {
   sceneEl.innerHTML = `
     <div class="map">
+      <div class="clouds" aria-hidden="true"><i></i><i></i><i></i></div>
       <svg class="roads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M22 74 C35 60 40 40 50 28 M50 28 C60 40 66 62 78 74 M22 74 C40 82 60 82 78 74" />
+        ${['edge', 'fill', 'dash'].map((c) => `<path class="${c}" d="M22 74 C35 60 40 40 50 28 M50 28 C60 40 66 62 78 74 M22 74 C40 82 60 82 78 74" />`).join('')}
       </svg>
-      <div class="trees" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
+      <div class="pond" aria-hidden="true">${POND}</div>
+      <div class="flowers" aria-hidden="true">${'<i></i>'.repeat(7)}</div>
+      <div class="trees" aria-hidden="true">${[0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1].map((k) => `<i>${TREE(k)}</i>`).join('')}</div>
       <h2 class="map-title">Where to?</h2>
       ${Object.entries(PLACES).map(([k, label]) => {
         const lock = lockReason(k);
@@ -363,6 +366,9 @@ function renderVet() {
   const cat = S.cat;
   sceneEl.innerHTML = `
     <div class="vet-room">
+      <div class="vet-deco v-window" aria-hidden="true">${windowSVG('#8ec5d6', '#5f9fb3')}</div>
+      <div class="vet-deco v-poster" aria-hidden="true">${VET_POSTER}</div>
+      <div class="vet-deco v-cabinet" aria-hidden="true">${VET_CABINET}</div>
       <div class="vet-sign">${BUILDINGS.vet}<span>Vet clinic</span></div>
       <div class="vet-stage">
         <div class="vet-person">${VET}</div>
@@ -598,7 +604,11 @@ function renderHome() {
         <div class="house-sizer" id="house-sizer">
           <div class="track" id="track">
             <section class="rm rm-living">
-              <div class="rm-wall"></div><div class="rm-floor"></div>
+              <div class="rm-wall"></div><div class="rm-floor"></div><div class="rug rug-living"></div>
+              <div class="deco d-clock">${WALL_CLOCK}</div>
+              <div class="deco d-art1">${frameSVG(['#9fd0e8', '#cfe8f3', '#eef7fb'], '#3f7fb0')}</div>
+              <div class="deco d-art2">${frameSVG(['#c9b3e6', '#e6d8f3', '#f6effb'], '#6a8f5c')}</div>
+              <div class="deco d-lamp">${FLOOR_LAMP}</div>
               ${obj('window', 'o-window', WINDOW)}
               ${obj('shelf', 'o-shelf', `${SHELF}<div class="r-vase">${VASE}</div>`)}
               ${obj('plant', 'o-plant', PLANT)}
@@ -607,7 +617,10 @@ function renderHome() {
               ${obj('sofa', 'o-sofa', SOFA)}
             </section>
             <section class="rm rm-kitchen">
-              <div class="rm-wall"></div><div class="rm-floor"></div>
+              <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div>
+              <div class="deco d-kwindow">${windowSVG('#7cc4be', '#4f9a96')}</div>
+              <div class="deco d-kclock">${WALL_CLOCK}</div>
+              <div class="deco d-pendant">${PENDANT}</div>
               <div class="o-upper">${UPPER_CABINETS}</div>
               ${obj('cupboard', 'o-counter', COUNTER)}
               <div class="obj o-bowl o-food" data-obj="foodBowl" id="bowl-food" role="button" tabindex="0" aria-label="Food bowl"></div>
@@ -616,7 +629,9 @@ function renderHome() {
               ${obj('fridge', 'o-fridge', FRIDGE)}
             </section>
             <section class="rm rm-bedroom">
-              <div class="rm-wall"></div><div class="rm-floor"></div><div class="rug"></div>
+              <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div><div class="rug"></div>
+              <div class="deco d-bwindow">${windowSVG('#b79ad9', '#8f6fbd')}</div>
+              <div class="deco d-lights">${STRING_LIGHTS}</div>
               <div class="o-frame">${FRAME}</div>
               ${obj('ownBed', 'o-bigbed', BIGBED)}
               <div class="obj o-catbed" data-obj="bed" id="bed" role="button" tabindex="0" aria-label="Cat bed"></div>
@@ -944,7 +959,9 @@ function showWelcomeHome() {
 function setCatMood(m) {
   if (!actor || actor.mood === m) return;
   actor.mood = m;
-  actor.el.querySelector('.actor-cat').innerHTML = catSVG(S.cat, m, 'h');
+  const el = actor.el.querySelector('.actor-cat');
+  if (!el.querySelector('.cat-walk')) el.innerHTML = `<div class="cat-pose"></div><div class="cat-walk">${catWalkSVG(S.cat, 'h')}</div>`;
+  el.querySelector('.cat-pose').innerHTML = catSVG(S.cat, m, 'h');
   actor.el.classList.toggle('sleeping', m === 'sleep');
 }
 
@@ -1279,8 +1296,10 @@ const ACTIONS = {
     afterAction();
     const m = modal(`
       <div class="walk-scene">
-        <div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div><div class="path"></div>
-        <div class="walkers"><div class="walker-person">${LEASH_PERSON}</div><div class="leash"></div><div class="walker-cat">${catSVG(cat, 'happy', 'w')}</div></div>
+        <div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div>
+        <div class="wtree t1">${TREE(0)}</div><div class="wtree t2">${TREE(1)}</div><div class="wtree t3">${TREE(0)}</div>
+        <div class="path"></div>
+        <div class="walkers"><div class="walker-person">${LEASH_PERSON}</div><div class="leash"></div><div class="walker-cat">${catWalkSVG(cat, 'w')}</div></div>
       </div>
       <p class="center">You walked outside with ${n}. ${cat.personality === 'brave' || cat.personality === 'curious' ? `${n} loved exploring!` : `${n} enjoyed the fresh air.`}</p>
       <div class="row-end"><button class="btn primary" data-close>Back home</button></div>`, { cls: 'walk-modal' });
