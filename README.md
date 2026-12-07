@@ -25,7 +25,8 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 - **Map:** three places: your house, the vet and the supermarket.
 - **Day one, in order:** buy a cat → vet → take the cat home → supermarket (food, bed and toy are required) → home to put your stuff down.
 - **Vet:** reports scars, how likely the cat is to get sick and when to come back. It also gives you an allergy note. Check-ups are due every 15 days, with reminders in News and optional system notifications. The vet treats sickness.
-- **Home:** the cat explores and acts on its own, depending on its personality. Shy cats hide and need trust before they play. Brave or curious cats explore and knock the vase off the shelf.
+- **Home:** a house with a living room, kitchen and bedroom. Walk through it by swiping, scrolling or using the room tabs. The cat roams and acts on its own, depending on its personality: shy cats hide and need trust before they play; brave or curious cats explore and knock the vase off the shelf.
+- **Objects:** tap things in the house (sofa, window, plant, shelf, toys, cupboard, bowls, table, fridge, beds, box, wardrobe) to let the cat interact with them, or to do a care task such as filling the bowls.
 - **Daily care:** play, food and water every day. Skipping them costs health, happiness and trust.
 - **Time:** a new game day starts on each real calendar day. The **Sleep** button also starts the next day, so you can test without waiting. The cat ages one year every 30 days and sometimes gets sick.
 - **Weekly missions:** a new list every week. Week 1 is always: teach three tricks, walk outside, play three times in a day. Other weeks pick 3 missions from a pool.
@@ -37,6 +38,7 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 - Feeding food or treats that contain one of the cat's allergens lowers its health and can make it sick.
 - Extras in the shop: treats (help with training), a grooming brush, and a harness and leash (needed for walks).
 - Trust grows as you interact with the cat and makes every personality more willing over time.
+- Exploring objects makes the cat happier. A weekly mission can ask you to let the cat explore 5 different things.
 
 ## Code
 
@@ -45,7 +47,7 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | File | Purpose |
 | --- | --- |
 | `index.html`, `styles.css` | App shell and styles |
-| `js/main.js` | Scenes (asylum, map, vet, shop, home), UI and player actions |
+| `js/main.js` | Scenes (asylum, map, vet, shop, house), clickable objects, cat behaviour, UI and player actions |
 | `js/state.js` | Save/load, daily simulation, missions |
 | `js/cats.js` | Cat generation and procedural SVG drawing |
 | `js/art.js` | Icons, furniture, shop items and buildings (SVG) |

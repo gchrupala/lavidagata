@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so the game works offline.
 // Bump VERSION when releasing changes.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `game-of-cat-${VERSION}`;
 const ASSETS = [
   './',

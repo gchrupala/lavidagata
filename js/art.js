@@ -129,3 +129,65 @@ export const LEASH_PERSON = svg('0 0 60 120', `
   <path d="M18 116l6-46h12l6 46" fill="#3a6ea5"/>
   <rect x="16" y="32" width="28" height="42" rx="10" fill="#e86f5c"/>
   <path d="M42 50l16 20" stroke="#f1c7a3" stroke-width="6" stroke-linecap="round"/>`);
+
+// ---- kitchen & bedroom ------------------------------------------------------
+export const COUNTER = svg('0 0 300 170', `
+  <rect x="0" y="14" width="300" height="156" rx="4" fill="#c98f5a" stroke="${O}" stroke-width="2"/>
+  <rect x="-2" y="0" width="304" height="18" rx="4" fill="#ece7df" stroke="${O}" stroke-width="2"/>
+  <rect x="10" y="28" width="88" height="130" rx="6" fill="#d9a06a" stroke="${O}" stroke-width="1.5"/>
+  <rect x="106" y="28" width="88" height="130" rx="6" fill="#d9a06a" stroke="${O}" stroke-width="1.5"/>
+  <rect x="202" y="28" width="88" height="130" rx="4" fill="#4a3020"/>
+  <path d="M202 92h88" stroke="#6b4a32" stroke-width="4"/>
+  <rect x="214" y="58" width="22" height="32" rx="3" fill="#e86f5c"/><rect x="242" y="64" width="18" height="26" rx="3" fill="#8cc084"/><rect x="264" y="52" width="20" height="38" rx="3" fill="#f2c14e"/>
+  <rect x="216" y="124" width="30" height="32" rx="3" fill="#f08a7e"/><rect x="252" y="130" width="26" height="26" rx="3" fill="#f3e2c6"/>
+  <circle cx="88" cy="94" r="4" fill="#8b5a2b"/><circle cx="116" cy="94" r="4" fill="#8b5a2b"/>`);
+
+export const UPPER_CABINETS = svg('0 0 300 90', `
+  <rect x="0" y="0" width="146" height="86" rx="6" fill="#d9a06a" stroke="${O}" stroke-width="2"/>
+  <rect x="154" y="0" width="146" height="86" rx="6" fill="#d9a06a" stroke="${O}" stroke-width="2"/>
+  <circle cx="132" cy="68" r="4" fill="#8b5a2b"/><circle cx="168" cy="68" r="4" fill="#8b5a2b"/>`);
+
+export const TABLE = svg('0 0 220 130', `
+  <rect x="16" y="14" width="14" height="116" rx="3" fill="#8b5a2b"/><rect x="190" y="14" width="14" height="116" rx="3" fill="#8b5a2b"/>
+  <rect x="0" y="0" width="220" height="16" rx="5" fill="#b07a4a" stroke="${O}" stroke-width="2"/>
+  <rect x="150" y="-16" width="20" height="16" rx="3" fill="#fff" stroke="${O}" stroke-width="1.5"/><path d="M170 -12c8 0 8 9 0 9" stroke="${O}" stroke-width="2" fill="none"/>
+  <ellipse cx="70" cy="-4" rx="28" ry="5" fill="#f3e2c6" stroke="${O}" stroke-width="1.5"/>`);
+
+export const FRIDGE = svg('0 0 130 300', `
+  <rect x="2" y="2" width="126" height="296" rx="14" fill="#e8eef2" stroke="${O}" stroke-width="2"/>
+  <path d="M2 104h126" stroke="${O}" stroke-width="2"/>
+  <rect x="106" y="40" width="8" height="44" rx="4" fill="#a9b6c0"/><rect x="106" y="124" width="8" height="70" rx="4" fill="#a9b6c0"/>
+  <rect x="24" y="140" width="46" height="56" fill="#fffdf2" stroke="#d8d3c2" transform="rotate(-6 47 168)"/>
+  <circle cx="47" cy="166" r="9" fill="#f2a65a"/><path d="M38 182h18" stroke="#8cc084" stroke-width="4"/>
+  <circle cx="30" cy="36" r="6" fill="#e86f5c"/><circle cx="52" cy="30" r="6" fill="#5b9bd5"/>`);
+
+export const BIGBED = svg('0 0 340 170', `
+  <rect x="0" y="0" width="34" height="170" rx="8" fill="#8b5a2b" stroke="${O}" stroke-width="2"/>
+  <rect x="20" y="118" width="316" height="34" rx="6" fill="#a87a4f" stroke="${O}" stroke-width="2"/>
+  <rect x="24" y="152" width="14" height="18" fill="#6b4a32"/><rect x="316" y="152" width="14" height="18" fill="#6b4a32"/>
+  <rect x="24" y="70" width="312" height="52" rx="10" fill="#fdfdfd" stroke="${O}" stroke-width="2"/>
+  <ellipse cx="78" cy="72" rx="40" ry="16" fill="#fff" stroke="${O}" stroke-width="2"/>
+  <path d="M120 64h206c6 0 10 4 10 10v48H120z" fill="#7fa7d9" stroke="${O}" stroke-width="2"/>
+  <path d="M120 64v58" stroke="#6a92c4" stroke-width="6"/>`);
+
+export const BOX = svg('0 0 130 100', `
+  <polygon points="6,24 20,2 64,10 64,24" fill="#c8945a" stroke="${O}" stroke-width="1.5"/>
+  <polygon points="66,24 66,10 110,2 124,24" fill="#c8945a" stroke="${O}" stroke-width="1.5"/>
+  <rect x="2" y="22" width="126" height="78" rx="3" fill="#d6a66c" stroke="${O}" stroke-width="2"/>
+  <path d="M2 40h126" stroke="#c08b52" stroke-width="2"/>
+  <text x="65" y="74" text-anchor="middle" font-size="12" font-weight="800" fill="#a8743e">THIS SIDE UP</text>`);
+
+export const WARDROBE = svg('0 0 180 330', `
+  <rect x="0" y="0" width="180" height="318" rx="6" fill="#9c6b43" stroke="${O}" stroke-width="2"/>
+  <rect x="8" y="10" width="80" height="300" rx="4" fill="#b07a4a" stroke="${O}" stroke-width="1.5"/>
+  <circle cx="78" cy="160" r="5" fill="#6b4a32"/>
+  <rect x="94" y="10" width="78" height="300" rx="3" fill="#3d2a1c"/>
+  <path d="M98 40h70" stroke="#8b8b8b" stroke-width="3"/>
+  <path d="M106 42l-6 50h26l-6-50zM130 42l-8 64h30l-8-64zM152 42l-6 44h20l-6-44z" fill="#e86f5c"/>
+  <path d="M130 42l-8 64h30l-8-64z" fill="#7fa7d9"/><path d="M152 42l-6 44h20l-6-44z" fill="#f2c14e"/>
+  <rect x="94" y="250" width="78" height="6" fill="#5a3b22"/>
+  <rect x="10" y="316" width="16" height="14" fill="#6b4a32"/><rect x="154" y="316" width="16" height="14" fill="#6b4a32"/>`);
+
+export const FRAME = svg('0 0 120 90', `
+  <rect x="2" y="2" width="116" height="86" rx="4" fill="#fffaf0" stroke="#8b623d" stroke-width="6"/>
+  <path d="M12 76l30-36 20 22 14-14 32 28z" fill="#8cc084"/><circle cx="88" cy="26" r="9" fill="#f2c14e"/>`);

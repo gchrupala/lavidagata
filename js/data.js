@@ -99,6 +99,7 @@ export const MISSIONS = [
   { id: 'treat3',  text: 'Give your cat 3 treats',                  metric: 'treats',    target: 3 },
   { id: 'walk3',   text: 'Go on 3 walks with your cat',             metric: 'walks',     target: 3 },
   { id: 'play10',  text: 'Play with your cat 10 times',             metric: 'plays',     target: 10 },
+  { id: 'explore5', text: 'Let your cat explore 5 different things in the house', metric: 'explores', target: 5 },
 ];
 
 // The first week always uses the three missions from the design document.

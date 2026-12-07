@@ -1,7 +1,7 @@
 // The Game of Cat: scenes, UI and player actions.
 import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, itemById, NAMES } from './data.js';
 import { catSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
-import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON } from './art.js';
+import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME } from './art.js';
 import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat } from './state.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand } from './util.js';
 
@@ -535,11 +535,49 @@ function itemCard(it) {
 }
 
 // ---------------------------------------------------------------------------
-// Home
+// Home: three rooms side by side. The player walks through the house and
+// clicks objects to let the cat interact with them.
 // ---------------------------------------------------------------------------
-// Horizontal positions (percent of room width) of things the cat can walk to.
-const SPOT = { foodBowl: 11, waterBowl: 21, plant: 31, shelf: 45, toys: 50, bed: 64, sofa: 84, hide: 70, window: 16 };
+// The house is drawn in fixed design units (each room is 1000 x 450) and
+// scaled to the screen, so furniture and cat poses line up at any size.
+const ROOM_W = 1000;
+const HOUSE_H = 450;
+const ROOMS = ['Living room', 'Kitchen', 'Bedroom'];
+const at = (room, x) => room * ROOM_W + x;
+const roomOf = (x) => clamp(Math.floor(x / ROOM_W), 0, ROOMS.length - 1);
+const SPOT = {
+  window: at(0, 160), plant: at(0, 318), shelf: at(0, 452), toys: at(0, 520), sofa: at(0, 800), hide: at(0, 690),
+  cupboard: at(1, 286), foodBowl: at(1, 415), waterBowl: at(1, 505), table: at(1, 670), fridge: at(1, 800),
+  ownBed: at(2, 210), bed: at(2, 505), box: at(2, 675), wardrobe: at(2, 922),
+};
 let actor = null;
+let houseScale = 1;
+let viewRoom = 0;
+
+// Clickable objects. An option either runs a care action (act) or lets the cat interact (spec).
+const interact = (verb, spec) => ({ label: `Let {n} ${verb}`, spec });
+const care = (label, act) => ({ label, act });
+const OBJECTS = {
+  window:    { name: 'Window', options: () => [interact('watch the birds', { spot: 'window', line: '*chatters at the birds*', mood: 'calm', ms: 5000 })] },
+  plant:     { name: 'Plant', options: () => [interact('sniff the plant', { spot: 'plant', line: '*nibbles a leaf*', mood: 'calm' })] },
+  shelf:     { name: 'Shelf', options: () => (S.home.vaseBroken ? [care('Tidy up the broken vase', 'tidy')] : [interact('jump onto the shelf', { spot: 'shelf', pose: 'on-shelf', trait: 'explore', line: 'mrrp!', knock: true })]) },
+  shards:    { name: 'Broken vase', options: () => [care('Tidy up the pieces', 'tidy')] },
+  toys:      { name: 'Toys', options: () => [care('Play together', 'play'), interact('play with the toy alone', { spot: 'toys', pose: 'pounce', trait: 'play', line: 'pounce!', toy: true })] },
+  sofa:      { name: 'Sofa', options: () => [interact('climb onto the sofa', { spot: 'sofa', pose: 'on-sofa', trait: 'explore', line: 'mrrp?', mood: 'purr' }), interact('scratch the sofa', { spot: 'hide', pose: 'shake', trait: 'play', line: '*scratch scratch*' })] },
+  cupboard:  { name: 'Cupboard', options: () => [care('Look in the cupboard', 'pantry'), interact('explore the cupboard', { spot: 'cupboard', pose: 'in-cupboard', trait: 'hide', line: '*sniffs the food*', mood: 'calm' })] },
+  foodBowl:  { name: 'Food bowl', options: () => [care('Fill the food bowl', 'feed')] },
+  waterBowl: { name: 'Water bowl', options: () => [care('Fill the water bowl', 'water')] },
+  table:     { name: 'Kitchen table', options: () => [interact('jump onto the table', { spot: 'table', pose: 'on-table', trait: 'explore', line: '!' })] },
+  fridge:    { name: 'Fridge', options: () => [interact('sniff the fridge', { spot: 'fridge', line: '*hopeful meow*', mood: 'calm' })] },
+  ownBed:    { name: 'Your bed', options: () => [interact('nap on your bed', { spot: 'ownBed', pose: 'on-bigbed', mood: 'sleep', ms: 8000 }), care('Go to sleep · next day', 'sleep')] },
+  bed:       { name: 'Cat bed', options: () => [interact('nap in the cat bed', { spot: 'bed', pose: 'in-bed', mood: 'sleep', ms: 8000 })] },
+  box:       { name: 'Cardboard box', options: () => [interact('hide in the box', { spot: 'box', pose: 'in-box', trait: 'hide', line: '*peeks out*', mood: 'calm', trust: 3 })] },
+  wardrobe:  { name: 'Wardrobe', options: () => [interact('explore the wardrobe', { spot: 'wardrobe', pose: 'in-wardrobe', trait: 'explore', line: '*rustle rustle*', mood: 'calm' })] },
+};
+// Objects the cat visits on its own, per room.
+const AUTO_EXPLORE = [['sofa', 'window', 'plant'], ['table', 'fridge', 'cupboard'], ['ownBed', 'wardrobe', 'box']];
+
+const obj = (key, cls, html) => `<div class="obj ${cls}" data-obj="${key}" role="button" tabindex="0" aria-label="${OBJECTS[key].name}">${html}</div>`;
 
 function renderHome() {
   const cat = S.cat;
@@ -549,37 +587,236 @@ function renderHome() {
     later(600, () => toast(`${h(cat.name)} is home! Leave ${h(cat.name)} here and go shopping.`, 'good'));
   }
   sceneEl.innerHTML = `
-    <div class="room" id="room">
-      <div class="wall"></div><div class="floor"></div>
-      <div class="r-window">${WINDOW}</div>
-      <div class="r-shelf">${SHELF}<div class="r-vase ${S.home.vaseBroken ? 'gone' : ''}">${VASE}</div></div>
-      <div class="r-plant">${PLANT}</div>
-      <div class="r-bowl food" id="bowl-food"></div>
-      <div class="r-bowl water" id="bowl-water"></div>
-      <div class="r-bed" id="bed"></div>
-      <div class="r-toys" id="toys"></div>
-      <div class="r-shards ${S.home.vaseBroken ? '' : 'gone'}" id="shards">${SHARDS}</div>
-      <div class="r-sofa">${SOFA}</div>
-      <div class="actor" id="actor" style="--s:${cat.size}"><div class="say" id="say"></div><div class="zzz">z z z</div><div class="actor-cat"></div></div>
+    <div class="house-nav">
+      <button class="walk-btn" data-walk="-1" aria-label="Walk left">${ICONS.back}</button>
+      <div class="room-tabs">${ROOMS.map((r, i) => `<button data-room="${i}">${r}<span class="paw">${ICONS.paw}</span></button>`).join('')}</div>
+      <button class="walk-btn" data-walk="1" aria-label="Walk right">${ICONS.fwd}</button>
+      <button class="btn small find-btn" data-find>Find ${h(cat.name)}</button>
     </div>
+    <div class="house-wrap" id="house-wrap">
+      <div class="house" id="house">
+        <div class="house-sizer" id="house-sizer">
+          <div class="track" id="track">
+            <section class="rm rm-living">
+              <div class="rm-wall"></div><div class="rm-floor"></div>
+              ${obj('window', 'o-window', WINDOW)}
+              ${obj('shelf', 'o-shelf', `${SHELF}<div class="r-vase">${VASE}</div>`)}
+              ${obj('plant', 'o-plant', PLANT)}
+              <div class="obj o-toys" data-obj="toys" id="toys" role="button" tabindex="0" aria-label="Toys"></div>
+              ${obj('shards', 'o-shards', SHARDS)}
+              ${obj('sofa', 'o-sofa', SOFA)}
+            </section>
+            <section class="rm rm-kitchen">
+              <div class="rm-wall"></div><div class="rm-floor"></div>
+              <div class="o-upper">${UPPER_CABINETS}</div>
+              ${obj('cupboard', 'o-counter', COUNTER)}
+              <div class="obj o-bowl o-food" data-obj="foodBowl" id="bowl-food" role="button" tabindex="0" aria-label="Food bowl"></div>
+              <div class="obj o-bowl o-water" data-obj="waterBowl" id="bowl-water" role="button" tabindex="0" aria-label="Water bowl"></div>
+              ${obj('table', 'o-table', TABLE)}
+              ${obj('fridge', 'o-fridge', FRIDGE)}
+            </section>
+            <section class="rm rm-bedroom">
+              <div class="rm-wall"></div><div class="rm-floor"></div><div class="rug"></div>
+              <div class="o-frame">${FRAME}</div>
+              ${obj('ownBed', 'o-bigbed', BIGBED)}
+              <div class="obj o-catbed" data-obj="bed" id="bed" role="button" tabindex="0" aria-label="Cat bed"></div>
+              ${obj('box', 'o-box', BOX)}
+              ${obj('wardrobe', 'o-wardrobe', WARDROBE)}
+            </section>
+            <div class="actor" id="actor" style="--s:${cat.size}"><div class="say" id="say"></div><div class="zzz">z z z</div><div class="actor-cat"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="obj-menu" id="obj-menu" hidden></div>
+    </div>
+    <p class="house-hint">Walk through the house and tap things to let ${h(cat.name)} interact with them.</p>
     <div class="card home-panel" id="home-panel"></div>`;
+
   drawFurniture();
-  actor = { x: 50, busyUntil: 0, el: $('#actor'), mood: null };
-  actor.el.style.left = '50%';
+  const start = SPOT.toys - 120;
+  actor = { x: start, busyUntil: 0, el: $('#actor'), mood: null };
+  actor.el.style.left = `${start}px`;
   setCatMood(cat.sick ? 'sleep' : 'calm');
   renderHomePanel();
+  setupHouse();
   every(3000, catBrain);
   later(400, catBrain);
   cleanup.push(() => { actor = null; });
 }
 
+function setupHouse() {
+  const house = $('#house');
+  const wrap = $('#house-wrap');
+  const fit = () => {
+    const hgt = clamp(window.innerHeight * 0.5, 250, 470);
+    houseScale = hgt / HOUSE_H;
+    const track = $('#track');
+    if (!track) return;
+    track.style.transform = `scale(${houseScale})`;
+    track.style.setProperty('--hs', houseScale);
+    $('#house-sizer').style.width = `${ROOMS.length * ROOM_W * houseScale}px`;
+    $('#house-sizer').style.height = `${hgt}px`;
+  };
+  fit();
+  const ro = new ResizeObserver(fit);
+  ro.observe(wrap);
+  cleanup.push(() => ro.disconnect());
+  centerOn(at(viewRoom, ROOM_W / 2), false);
+
+  house.addEventListener('scroll', () => {
+    const r = roomOf((house.scrollLeft + house.clientWidth / 2) / houseScale);
+    if (r !== viewRoom) { viewRoom = r; updateRoomTabs(); }
+    // Close the object menu only once the player has really walked away from it.
+    const menu = $('#obj-menu');
+    if (menu && !menu.hidden && Math.abs(house.scrollLeft - (+menu.dataset.scroll || 0)) > 40) closeObjectMenu();
+  }, { passive: true });
+
+  $('.house-nav').addEventListener('click', (e) => {
+    const w = e.target.closest('[data-walk]');
+    if (w) return centerOn(at(clamp(viewRoom + +w.dataset.walk, 0, ROOMS.length - 1), ROOM_W / 2));
+    const r = e.target.closest('[data-room]');
+    if (r) return centerOn(at(+r.dataset.room, ROOM_W / 2));
+    if (e.target.closest('[data-find]') && actor) centerOn(actor.x);
+  });
+
+  wrap.addEventListener('click', (e) => {
+    if (e.target.closest('#obj-menu')) return;
+    const o = e.target.closest('.obj');
+    if (o) openObjectMenu(o.dataset.obj, o);
+    else closeObjectMenu();
+  });
+  wrap.addEventListener('keydown', (e) => {
+    const o = e.target.closest('.obj');
+    if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openObjectMenu(o.dataset.obj, o); }
+  });
+  updateRoomTabs();
+}
+
+function centerOn(x, smooth = true) {
+  const house = $('#house');
+  if (!house) return;
+  house.scrollTo({ left: x * houseScale - house.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+function showRoomOf(x) {
+  const house = $('#house');
+  if (!house) return;
+  const left = house.scrollLeft / houseScale;
+  const right = left + house.clientWidth / houseScale;
+  if (x < left + 80 || x > right - 80) centerOn(x);
+}
+
+function updateRoomTabs() {
+  const catRoom = actor ? roomOf(actor.x) : -1;
+  sceneEl.querySelectorAll('[data-room]').forEach((b) => {
+    b.classList.toggle('on', +b.dataset.room === viewRoom);
+    b.classList.toggle('has-cat', +b.dataset.room === catRoom);
+  });
+}
+
 function drawFurniture() {
+  if (!$('#track')) return;
   $('#bowl-food').innerHTML = bowlSVG('food', S.home.foodBowl);
   $('#bowl-water').innerHTML = bowlSVG('water', S.home.waterBowl);
-  $('#bed').innerHTML = S.home.bed ? itemSVG(itemById(S.home.bed)) : '';
-  $('#toys').innerHTML = S.home.toys.slice(-3).map((id) => `<div class="toy">${itemSVG(itemById(id))}</div>`).join('');
+  const bed = $('#bed');
+  bed.innerHTML = S.home.bed ? itemSVG(itemById(S.home.bed)) : '';
+  bed.hidden = !S.home.bed;
+  const toys = $('#toys');
+  toys.innerHTML = S.home.toys.slice(-3).map((id) => `<div class="toy">${itemSVG(itemById(id))}</div>`).join('');
+  toys.hidden = !S.home.toys.length;
   $('.r-vase').classList.toggle('gone', S.home.vaseBroken);
-  $('#shards').classList.toggle('gone', !S.home.vaseBroken);
+  $('.o-shards').classList.toggle('gone', !S.home.vaseBroken);
+}
+
+// ---- object menu ---------------------------------------------------------
+function openObjectMenu(key, el) {
+  const def = OBJECTS[key];
+  if (!def || !actor) return;
+  const opts = def.options();
+  const wrap = $('#house-wrap');
+  const menu = $('#obj-menu');
+  const n = h(S.cat.name);
+  menu.innerHTML = `<b>${def.name}</b>${opts.map((o, i) => `<button class="btn small ${o.act ? '' : 'let'}" data-opt="${i}">${o.label.replace('{n}', n)}</button>`).join('')}`;
+  menu.hidden = false;
+  menu.dataset.scroll = $('#house').scrollLeft;
+  const r = el.getBoundingClientRect();
+  const wr = wrap.getBoundingClientRect();
+  const mw = menu.offsetWidth;
+  const mh = menu.offsetHeight;
+  const left = clamp(r.left - wr.left + r.width / 2 - mw / 2, 8, wr.width - mw - 8);
+  let top = r.top - wr.top - mh - 8;
+  if (top < 8) top = clamp(r.top - wr.top + r.height / 2 - mh / 2, 8, wr.height - mh - 8);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.onclick = (e) => {
+    const b = e.target.closest('[data-opt]');
+    if (!b) return;
+    closeObjectMenu();
+    const o = opts[+b.dataset.opt];
+    if (o.act) runAction(o.act);
+    else letCatInteract(key, o.spec);
+  };
+}
+
+function closeObjectMenu() {
+  const menu = $('#obj-menu');
+  if (menu) menu.hidden = true;
+}
+
+// Willingness to do something, from personality and trust.
+function wantChance(trait) {
+  const cat = S.cat;
+  if (!trait) return 0.92;
+  if (trait === 'hide') return clamp(Math.max(willing(cat, 'explore'), PERSONALITIES[cat.personality].hide + 0.35), 0, 0.97);
+  return Math.max(0.3, willing(cat, trait));
+}
+
+function letCatInteract(key, spec) {
+  const cat = S.cat;
+  const n = h(cat.name);
+  if (!actor) return;
+  if (cat.sick && spec.mood !== 'sleep') return toast(`${n} is too sick for that. Visit the vet.`, 'warn');
+  if (!chance(wantChance(spec.trait))) {
+    cat.trust = clamp(cat.trust + 1, 0, 100);
+    pose(); busy(4500);
+    if (cat.personality === 'shy') hideCat();
+    else if (cat.personality === 'aggressive') { setCatMood('hiss'); say('Hsss!'); }
+    else { setCatMood('calm'); say('…'); }
+    toast(`${n} doesn't feel like it right now.`);
+    afterAction();
+    return;
+  }
+  if (spec.knock && !S.home.vaseBroken && chance(PERSONALITIES[cat.personality].knock + 0.15)) {
+    knockVase();
+    rewardExplore(key, spec);
+    return;
+  }
+  const x = SPOT[spec.spot];
+  pose(); setCatMood('calm');
+  busy(travelMs(x) + (spec.ms || 4500));
+  moveTo(x, () => {
+    pose(spec.pose || '');
+    setCatMood(spec.mood || 'happy');
+    if (spec.line) say(spec.line, 2200);
+    if (spec.toy) bounceToy();
+    rewardExplore(key, spec);
+  });
+}
+
+function rewardExplore(key, spec) {
+  const cat = S.cat;
+  S.daily.explored = S.daily.explored || [];
+  const firstToday = !S.daily.explored.includes(key);
+  if (firstToday) S.daily.explored.push(key);
+  cat.happiness = clamp(cat.happiness + (firstToday ? 4 : 1), 0, 100);
+  cat.trust = clamp(cat.trust + (spec.trust || 1), 0, 100);
+  // The weekly mission counts different things explored.
+  S.week.explored = S.week.explored || [];
+  if (!S.week.explored.includes(key)) {
+    S.week.explored.push(key);
+    track(S, 'explores');
+  }
+  afterAction();
 }
 
 function renderHomePanel() {
@@ -631,9 +868,20 @@ function onHomeClick(e) {
   const u = e.target.closest('[data-unpack]');
   if (u) return unpack(+u.dataset.unpack);
   const a = e.target.closest('[data-act]');
-  if (!a) return;
-  const fn = ACTIONS[a.dataset.act];
-  if (fn) fn();
+  if (a) runAction(a.dataset.act);
+}
+
+// Runs a care action and walks the view to where it happens.
+function runAction(k) {
+  const fn = ACTIONS[k];
+  if (!fn) return;
+  if (actor) {
+    if (k === 'feed') showRoomOf(SPOT.foodBowl);
+    else if (k === 'water') showRoomOf(SPOT.waterBowl);
+    else if (k === 'play') showRoomOf(SPOT.toys);
+    else if (['pet', 'brush', 'treat', 'teach', 'walk'].includes(k)) showRoomOf(actor.x);
+  }
+  fn();
 }
 
 function afterAction() {
@@ -652,10 +900,10 @@ function unpack(i, quiet = false) {
   const it = itemById(id);
   S.bag.splice(i, 1);
   let msg = '';
-  if (it.kind === 'food') { S.pantry.foods[id] = (S.pantry.foods[id] || 0) + it.servings; msg = `${it.name} is in the cupboard.`; }
-  else if (it.id === 'treats') { S.pantry.treats += it.servings; msg = 'Treats are in the cupboard.'; }
-  else if (it.kind === 'bed') { S.home.bed = id; msg = `You put the ${it.name.toLowerCase()} down.`; }
-  else if (it.kind === 'toy') { S.home.toys.push(id); msg = `You put the ${it.name.toLowerCase()} on the floor.`; }
+  if (it.kind === 'food') { S.pantry.foods[id] = (S.pantry.foods[id] || 0) + it.servings; msg = `${it.name} is in the kitchen cupboard.`; }
+  else if (it.id === 'treats') { S.pantry.treats += it.servings; msg = 'Treats are in the kitchen cupboard.'; }
+  else if (it.kind === 'bed') { S.home.bed = id; msg = `You put the ${it.name.toLowerCase()} in the bedroom.`; }
+  else if (it.kind === 'toy') { S.home.toys.push(id); msg = `You put the ${it.name.toLowerCase()} in the living room.`; }
   else if (it.id === 'brush') { S.owned.brush = true; msg = 'The brush is ready for grooming.'; }
   else if (it.id === 'harness') { S.owned.harness = true; msg = 'Harness and leash hung by the door. You can go for walks now.'; }
   if (!quiet) toast(msg);
@@ -687,6 +935,7 @@ function showWelcomeHome() {
     }[S.cat.personality]}</p>
     <p><b>Every day</b>, come back to:</p>
     <ul class="ticks"><li>Play with ${n}</li><li>Give ${n} food</li><li>Give ${n} water</li></ul>
+    <p>In between, walk through the living room, kitchen and bedroom and tap things to let ${n} interact with them.</p>
     <p class="small muted">A new day starts each real day, or when you choose Sleep. ${n} ages one year every ${RULES.daysPerYear} days, needs the vet every ${RULES.vetInterval} days, and there are new missions every week.</p>
     <div class="row-end"><button class="btn primary" data-close>Let's go</button></div>`);
 }
@@ -708,23 +957,32 @@ function say(text, ms = 1800) {
   say.t = setTimeout(() => el && el.classList.remove('show'), ms);
 }
 
+const POSES = ['behind', 'on-sofa', 'on-shelf', 'on-table', 'on-bigbed', 'in-bed', 'in-box', 'in-wardrobe', 'in-cupboard', 'eating', 'pounce', 'trick', 'shake'];
 function pose(cls = '') {
   if (!actor) return;
-  actor.el.classList.remove('behind', 'on-sofa', 'on-shelf', 'in-bed', 'eating', 'pounce', 'trick', 'shake');
+  actor.el.classList.remove(...POSES);
   if (cls) actor.el.classList.add(cls);
+}
+
+function travelMs(x) {
+  // Short trips at a stroll, long trips across rooms at a trot.
+  const d = actor ? Math.abs(x - actor.x) : 0;
+  return actor ? Math.max(350, Math.min(d / 0.25, 1200 + d / 0.7)) : 0;
 }
 
 function moveTo(x, then) {
   if (!actor) return;
-  const dist = Math.abs(x - actor.x);
-  const ms = Math.max(350, dist * 45);
+  const ms = travelMs(x);
   actor.el.style.transitionDuration = `${ms}ms`;
   actor.el.classList.add('walking');
   actor.el.classList.toggle('flip', x < actor.x);
-  actor.el.style.left = `${x}%`;
+  actor.el.style.left = `${x}px`;
   actor.x = x;
+  actor.busyUntil = Math.max(actor.busyUntil, Date.now() + ms + 2500);
+  const id = (actor.moveId = (actor.moveId || 0) + 1);
+  updateRoomTabs();
   later(ms, () => {
-    if (!actor) return;
+    if (!actor || actor.moveId !== id) return;
     actor.el.classList.remove('walking');
     then && then();
   });
@@ -732,15 +990,17 @@ function moveTo(x, then) {
 
 function busy(ms) { if (actor) actor.busyUntil = Date.now() + ms; }
 
-// Shy cats peek out from behind the sofa.
+// Shy cats hide: behind the sofa, in the cupboard or in the box, whichever room they are in.
 function hideCat() {
-  moveTo(SPOT.hide, () => { pose('behind'); setCatMood('calm'); });
+  const room = roomOf(actor ? actor.x : 0);
+  const [spot, cls] = room === 0 ? [SPOT.hide, 'behind'] : room === 1 ? [SPOT.cupboard, 'in-cupboard'] : [SPOT.box, 'in-box'];
+  moveTo(spot, () => { pose(cls); setCatMood('calm'); });
 }
 
 function investigate(x) {
   pose();
   setCatMood('calm');
-  busy(3000);
+  busy(travelMs(x) + 2500);
   moveTo(x, () => say('sniff sniff'));
 }
 
@@ -749,26 +1009,29 @@ function catBrain() {
   const cat = S.cat;
   const p = PERSONALITIES[cat.personality];
   const t = cat.trust / 100;
+  // Cats often follow you around; shy ones less so.
+  const room = chance(cat.personality === 'shy' ? 0.35 + t * 0.4 : 0.65) ? viewRoom : pick([0, 1, 2]);
+  const go = (x, ms, then) => { busy(travelMs(x) + ms); moveTo(x, then); };
 
   if (cat.sick) {
-    pose(S.home.bed ? 'in-bed' : '');
-    busy(6000);
-    moveTo(S.home.bed ? SPOT.bed : 30, () => { setCatMood('sleep'); if (chance(0.4)) say('*cough*'); });
+    const spot = S.home.bed ? SPOT.bed : SPOT.ownBed;
+    pose();
+    go(spot, 6000, () => { pose(S.home.bed ? 'in-bed' : 'on-bigbed'); setCatMood('sleep'); if (chance(0.4)) say('*cough*'); });
     return;
   }
   if (S.phase === 'free' && !S.daily.fed && chance(0.25)) {
-    pose(); setCatMood('calm'); busy(4000);
-    moveTo(SPOT.foodBowl, () => say('Meow!'));
+    pose(); setCatMood('calm');
+    go(SPOT.foodBowl, 2500, () => say('Meow!'));
     return;
   }
   const options = [
     ['wander', 3],
     ['sit', 2],
     ['hide', p.hide * (1 - t) * 8],
-    ['knock', !S.home.vaseBroken && S.phase === 'free' ? p.knock * 1.2 : 0],
+    ['knock', !S.home.vaseBroken && S.phase === 'free' && room === 0 ? p.knock * 2 : 0],
     ['explore', p.explore * 3],
-    ['nap', S.home.bed ? (cat.personality === 'lazy' ? 3 : 1) : 0],
-    ['toy', S.home.toys.length ? p.play * 1.5 : 0],
+    ['nap', cat.personality === 'lazy' ? 3 : 1],
+    ['toy', S.home.toys.length && room === 0 ? p.play * 2 : 0],
     ['hiss', p.hiss * (1 - t) * 1.5],
     ['purr', p.purr * 1.5],
   ];
@@ -779,34 +1042,35 @@ function catBrain() {
 
   switch (choice) {
     case 'wander':
-      pose(); setCatMood('calm'); busy(2500);
-      moveTo(rand(8, 76));
+      pose(); setCatMood('calm');
+      go(at(room, rand(80, 920)), 1500);
       break;
     case 'sit':
       pose(); setCatMood(chance(0.5) ? 'calm' : 'purr'); busy(3500);
       break;
     case 'hide':
       setCatMood('calm'); busy(7000);
-      hideCat();
+      if (roomOf(actor.x) !== room) { go(at(room, 500), 6000, hideCat); } else hideCat();
       break;
     case 'knock':
       knockVase();
       break;
     case 'explore': {
-      const where = pick(['sofa', 'window', 'plant']);
-      pose(); setCatMood('calm'); busy(5000);
-      if (where === 'sofa') moveTo(SPOT.sofa - 4, () => { pose('on-sofa'); say(pick(['!', 'ooh', 'mrrp?'])); });
-      else if (where === 'window') moveTo(SPOT.window, () => say('*watches birds*', 2200));
-      else moveTo(SPOT.plant, () => say('*nibbles leaf*'));
+      const key = pick(AUTO_EXPLORE[room]);
+      const spec = OBJECTS[key].options().find((o) => o.spec).spec;
+      pose(); setCatMood('calm');
+      go(SPOT[spec.spot], spec.ms || 4500, () => { pose(spec.pose || ''); setCatMood(spec.mood === 'sleep' ? 'sleep' : spec.mood || 'calm'); if (spec.line) say(spec.line, 2200); });
       break;
     }
-    case 'nap':
-      setCatMood('calm'); busy(9000);
-      moveTo(SPOT.bed, () => { pose('in-bed'); setCatMood('sleep'); });
+    case 'nap': {
+      const spot = S.home.bed && chance(0.7) ? 'bed' : 'ownBed';
+      setCatMood('calm');
+      go(SPOT[spot], 9000, () => { pose(spot === 'bed' ? 'in-bed' : 'on-bigbed'); setCatMood('sleep'); });
       break;
+    }
     case 'toy':
-      pose(); setCatMood('happy'); busy(3500);
-      moveTo(SPOT.toys, () => { pose('pounce'); bounceToy(); });
+      pose(); setCatMood('happy');
+      go(SPOT.toys, 2500, () => { pose('pounce'); bounceToy(); });
       break;
     case 'hiss':
       pose(); setCatMood('hiss'); busy(2500); say('Hsss!');
@@ -819,7 +1083,7 @@ function catBrain() {
 }
 
 function knockVase() {
-  pose(); setCatMood('calm'); busy(6000);
+  pose(); setCatMood('calm'); busy(travelMs(SPOT.shelf) + 4500);
   moveTo(SPOT.shelf, () => {
     pose('on-shelf');
     later(900, () => {
@@ -854,6 +1118,18 @@ function catBusyWith(ms) { busy(ms); }
 
 const ACTIONS = {
   map: () => go('map'),
+
+  pantry() {
+    const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
+    modal(`
+      <h2>Kitchen cupboard</h2>
+      <ul class="supplies">
+        ${foods.length ? foods.map(([id, n]) => `<li>${h(itemById(id).name)}: ${n} meal${n === 1 ? '' : 's'}</li>`).join('') : '<li>No cat food</li>'}
+        <li>Treats: ${S.pantry.treats}</li>
+      </ul>
+      ${paperHTML()}
+      <div class="row-end"><button class="btn primary" data-close>Close</button></div>`);
+  },
 
   feed() {
     const cat = S.cat;
