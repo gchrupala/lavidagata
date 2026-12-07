@@ -450,7 +450,7 @@ function renderShop() {
   sceneEl.innerHTML = `
     <div class="shop">
       <div class="shop-main">
-        <h2 class="shop-title">${BUILDINGS.shop}<span>Supermarket</span></h2>
+        <h2 class="shop-title"><span class="shop-name">${BUILDINGS.shop}Supermarket</span></h2>
         <div class="mobile-only">${paperHTML()}</div>
         ${sections.map(([k, label]) => `
           <section><h3>${label}</h3><div class="shelf-row">

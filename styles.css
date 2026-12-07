@@ -249,14 +249,13 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .mist.unravel .f4 { transform: translate(40%, 60%) scale(1.4); opacity: 0; }
 
 /* ---- asylum ------------------------------------------------------------------ */
+/* The shelter is one picture (img/asylum-room.webp, 16:9, floor from 70% of its height).
+   It covers the scene from the bottom, so the floor is always the bottom 30-40%;
+   the cages are pushed down to stand on it. */
 .asylum {
   padding: 8px 0 24px; min-height: 100%;
-  display: flex; flex-direction: column; justify-content: center;
-  background:
-    radial-gradient(ellipse at 50% 0, rgba(255,250,230,.8), transparent 60%),
-    radial-gradient(circle, rgba(170,140,190,.22) 3px, transparent 4px) 0 0 / 60px 60px,
-    radial-gradient(circle, rgba(170,140,190,.18) 2px, transparent 3px) 30px 30px / 60px 60px,
-    linear-gradient(#f3ebf5, #e8dcee);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  background: #efe6ef url(img/asylum-room.webp) center bottom / cover no-repeat;
 }
 .asylum-sign {
   margin: 4px auto 16px; width: max-content; position: relative;
@@ -265,14 +264,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
   box-shadow: var(--shadow), inset 0 2px 0 rgba(255,255,255,.25); text-shadow: 0 1px 0 rgba(0,0,0,.2);
 }
 .asylum-sign::before { content: '🐾'; margin-right: 8px; }
-.corridor-wrap {
-  position: relative; display: flex; align-items: center;
-  background:
-    linear-gradient(transparent 0 70%, rgba(70,40,20,.25) 70%, transparent 74%),
-    linear-gradient(90deg, transparent 0 58px, rgba(255,255,255,.3) 58px 60px) 0 100% / 60px 30% no-repeat repeat-x,
-    linear-gradient(transparent 0 70%, #dcc8ae 70%, #c9b291);
-  border-bottom: 6px solid #a88f6c;
-}
+.corridor-wrap { position: relative; display: flex; align-items: center; }
 .corridor {
   display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
   padding: 24px 56px 16px; scrollbar-width: none; flex: 1;
@@ -299,7 +291,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
     linear-gradient(#d9cdbd, #b8a993);
   border-radius: 14px 14px 8px 8px;
   border: 7px solid #8e949c;
-  box-shadow: inset 0 0 0 2px #c3c8ce, inset 0 -14px 0 #a8987f, inset 0 10px 18px rgba(60,40,20,.25), var(--shadow);
+  box-shadow: inset 0 0 0 2px #c3c8ce, inset 0 -14px 0 #a8987f, inset 0 10px 18px rgba(60,40,20,.25), 0 16px 14px -8px rgba(70,40,15,.4);
   display: flex; align-items: flex-end; justify-content: center;
   overflow: visible;
   transition: transform .2s;
@@ -326,6 +318,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 }
 .plate i { color: var(--muted); font-weight: 600; }
 .hint { text-align: center; color: var(--muted); margin: 12px 16px 0; }
+.asylum .hint { align-self: center; max-width: 560px; padding: 6px 14px; border-radius: 12px; background: rgba(255,250,244,.88); color: #6d5b50; }
 
 /* cat mood animation */
 .catsvg .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
@@ -474,9 +467,13 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 
 /* ---- shop -------------------------------------------------------------------- */
 .shop { display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 8px 16px 24px; align-items: start; min-height: 100%;
-  background: radial-gradient(ellipse at 30% 0, rgba(255,255,255,.8), transparent 50%), repeating-conic-gradient(#f7f1e4 0 25%, #efe6d3 0 50%) 0 0 / 56px 56px; }
-.shop-title { display: flex; align-items: center; gap: 10px; }
-.shop-title svg { width: 52px; }
+  background: linear-gradient(#eef6f1, #f7f1e8 360px); }
+/* img/shop.webp (16:9) cropped to a wide banner, with the name on a label at the bottom. */
+.shop-title { display: flex; align-items: flex-end; height: clamp(150px, 24vw, 230px); margin: 4px 0 14px; padding: 12px;
+  border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); background: #eef6f1 url(img/shop.webp) center 60% / cover no-repeat; }
+.shop-name { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 8px; border-radius: 12px;
+  background: rgba(255,255,255,.92); box-shadow: 0 2px 8px rgba(60,40,20,.15); }
+.shop-title svg { width: 36px; }
 .shop section { margin-bottom: 14px; }
 .shop h3 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .shelf-row {
