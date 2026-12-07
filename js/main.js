@@ -1,7 +1,7 @@
 // Kocie dni: scenes, UI and player actions.
 import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, itemById, NAMES } from './data.js';
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
-import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, VET_POSTER, VET_CABINET } from './art.js';
+import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND } from './art.js';
 import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat } from './state.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand } from './util.js';
 
@@ -366,13 +366,12 @@ function renderVet() {
   const cat = S.cat;
   sceneEl.innerHTML = `
     <div class="vet-room">
-      <div class="vet-deco v-window" aria-hidden="true">${windowSVG('#8ec5d6', '#5f9fb3')}</div>
-      <div class="vet-deco v-poster" aria-hidden="true">${VET_POSTER}</div>
-      <div class="vet-deco v-cabinet" aria-hidden="true">${VET_CABINET}</div>
       <div class="vet-sign">${BUILDINGS.vet}<span>Vet clinic</span></div>
-      <div class="vet-stage">
-        <div class="vet-person">${VET}</div>
-        <div class="exam"><div class="exam-cat" style="--s:${cat.size}">${catSVG(cat, cat.sick ? 'sleep' : 'calm', 'v')}</div><div class="exam-table"></div></div>
+      <div class="vet-view">
+        <div class="vet-stage">
+          <div class="vet-person">${VET}</div>
+          <div class="exam-spot" style="--s:${cat.size}"><div class="exam-cat">${catSVG(cat, cat.sick ? 'sleep' : 'calm', 'v')}</div></div>
+        </div>
       </div>
       <div class="card vet-panel" id="vet-panel"></div>
     </div>`;

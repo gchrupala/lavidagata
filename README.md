@@ -44,7 +44,7 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 
 ## Code
 
-Plain HTML, CSS and JavaScript modules. There are no dependencies and no build step.
+Plain HTML, CSS and JavaScript modules. There are no dependencies and no build step. Most art is procedural SVG; the intro and the vet clinic use painted backgrounds from `img/`.
 
 | File | Purpose |
 | --- | --- |
@@ -54,6 +54,7 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | `js/cats.js` | Cat generation and procedural SVG drawing: sitting, walking (side view) and curled up asleep |
 | `js/art.js` | Icons, furniture, decorations, shop items, people, buildings and map scenery (SVG with gradients) |
 | `js/data.js` | Rules, breeds, coats, personalities, shop items, tricks, missions |
+| `img/` | Painted backgrounds (generated with an image model): the intro picture and the vet clinic |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA manifest, offline service worker, app icons |
 
 When you change files, bump `VERSION` in `sw.js` so installed copies pick up the update.
