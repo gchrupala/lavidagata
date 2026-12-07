@@ -1,6 +1,6 @@
 {
-  "name": "The Game of Cat",
-  "short_name": "Game of Cat",
+  "name": "Kocie dni",
+  "short_name": "Kocie dni",
   "description": "Adopt a cat from the cat asylum, take it to the vet, and care for it every day.",
   "start_url": "./",
   "scope": "./",

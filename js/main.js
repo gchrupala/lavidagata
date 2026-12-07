@@ -1,4 +1,4 @@
-// The Game of Cat: scenes, UI and player actions.
+// Kocie dni: scenes, UI and player actions.
 import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, itemById, NAMES } from './data.js';
 import { catSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
 import { ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE, BIGBED, BOX, WARDROBE, FRAME } from './art.js';
@@ -173,7 +173,7 @@ function toast(text, kind = '') {
 function systemNotify(text) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   navigator.serviceWorker?.getRegistration().then((reg) => {
-    if (reg) reg.showNotification('The Game of Cat', { body: text, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' });
+    if (reg) reg.showNotification('Kocie dni', { body: text, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' });
   }).catch(() => {});
 }
 
@@ -188,7 +188,7 @@ function intro() {
   mist.className = 'mist';
   mist.innerHTML = `
     <div class="fog f1"></div><div class="fog f2"></div><div class="fog f3"></div><div class="fog f4"></div>
-    <div class="mist-title"><h1>The Game of Cat</h1><p>Tap to begin</p></div>`;
+    <div class="mist-title"><h1>Kocie dni</h1><p>Tap to begin</p></div>`;
   $('#app').appendChild(mist);
   let done = false;
   const unravel = () => {

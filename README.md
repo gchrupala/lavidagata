@@ -1,6 +1,6 @@
-# The Game of Cat
+# Kocie dni
 
-A browser-based prototype of *The Game of Cat*, built as an installable PWA (Progressive Web App). It works offline once loaded and saves progress in the browser.
+A browser-based prototype of *The Game of Cat* (app name: **Kocie dni**), built as an installable PWA (Progressive Web App). It works offline once loaded and saves progress in the browser.
 
 ## Play
 
@@ -13,9 +13,11 @@ python3 -m http.server 8000
 
 Service workers (offline mode and install) need `https://` or `localhost`, so opening `index.html` as a file won't work.
 
-**Install on a phone:** open the hosted URL, then choose "Add to Home Screen" (iOS Safari) or "Install app" (Chrome/Edge).
+**Play online:** https://gchrupala.github.io/lavidagata/ (GitHub Pages).
 
-**Host on GitHub Pages:** in the repository go to Settings → Pages, deploy from the branch, root folder. No build step is needed.
+**Install on a phone:** open that URL, then choose "Add to Home Screen" (iOS Safari) or "Install app" (Chrome/Edge).
+
+**GitHub Pages setup:** Settings → Pages → Source "Deploy from a branch", branch `ccr-0ce9b237-t3x1jg`, folder `/ (root)`. No build step is needed; `.nojekyll` makes Pages serve the files as they are.
 
 ## What's in the prototype
 
