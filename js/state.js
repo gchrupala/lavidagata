@@ -42,7 +42,7 @@ export function save(s) {
 }
 
 export function clearSave() {
-  localStorage.removeItem(KEY);
+  try { localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
 }
 
 export function notify(s, text, kind = 'info') {
