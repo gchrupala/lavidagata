@@ -17,7 +17,7 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 
 **Install on a phone:** open that URL, then choose "Add to Home Screen" (iOS Safari) or "Install app" (Chrome/Edge).
 
-**GitHub Pages setup:** Settings → Pages → Source "Deploy from a branch", branch `ccr-0ce9b237-t3x1jg`, folder `/ (root)`. No build step is needed; `.nojekyll` makes Pages serve the files as they are.
+**GitHub Pages setup:** Settings → Pages → Source "Deploy from a branch", branch `main`, folder `/ (root)`. No build step is needed; `.nojekyll` makes Pages serve the files as they are.
 
 ## What's in the prototype
 
