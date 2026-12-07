@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#f2a65a"/>
+  <g transform="translate(256 270) scale(0.72)">
+    <polygon points="-128,-30 -112,-178 -26,-104" fill="#3b2f2a"/>
+    <polygon points="128,-30 112,-178 26,-104" fill="#3b2f2a"/>
+    <polygon points="-110,-50 -102,-140 -48,-96" fill="#f2b8bd"/>
+    <polygon points="110,-50 102,-140 48,-96" fill="#f2b8bd"/>
+    <ellipse cx="0" cy="0" rx="150" ry="132" fill="#3b2f2a"/>
+    <ellipse cx="0" cy="58" rx="62" ry="50" fill="#fdf6ec"/>
+    <ellipse cx="-56" cy="-14" rx="26" ry="32" fill="#e8c547"/>
+    <ellipse cx="56" cy="-14" rx="26" ry="32" fill="#e8c547"/>
+    <ellipse cx="-56" cy="-14" rx="9" ry="27" fill="#1a1414"/>
+    <ellipse cx="56" cy="-14" rx="9" ry="27" fill="#1a1414"/>
+    <circle cx="-47" cy="-27" r="7" fill="#fff"/>
+    <circle cx="65" cy="-27" r="7" fill="#fff"/>
+    <path d="M-16 30 L16 30 L0 48 Z" fill="#e89aa0"/>
+    <path d="M0 48 Q0 64 -18 66 M0 48 Q0 64 18 66" stroke="#5a3d33" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g stroke="#fdf6ec" stroke-width="5" stroke-linecap="round" opacity=".85">
+      <path d="M-62 44 L-160 30"/><path d="M-62 58 L-160 62"/>
+      <path d="M62 44 L160 30"/><path d="M62 58 L160 62"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Game of Cat</title>
+  <meta name="description" content="Adopt a cat from the cat asylum, take it to the vet, and care for it every day.">
+  <meta name="theme-color" content="#f2a65a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Game of Cat">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="hud" hidden>
+      <div class="hud-left">
+        <div class="hud-day" id="hud-day">Day 1</div>
+        <div class="hud-cat" id="hud-cat"></div>
+      </div>
+      <div class="hud-money" id="hud-money" aria-label="Money"></div>
+    </header>
+    <div id="objective" hidden></div>
+    <main id="scene"></main>
+    <nav id="nav" hidden>
+      <button data-nav="map" id="nav-map"><span class="ico"></span><span>Map</span></button>
+      <button data-nav="missions" id="nav-missions"><span class="ico"></span><span>Missions</span></button>
+      <button data-nav="bag" id="nav-bag"><span class="ico"></span><span>Bag</span></button>
+      <button data-nav="news" id="nav-news"><span class="ico"></span><span>News</span><b class="badge" id="badge" hidden></b></button>
+    </nav>
+    <div id="modal-root"></div>
+    <div id="toasts" aria-live="polite"></div>
+  </div>
+  <noscript>The Game of Cat needs JavaScript to run.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
