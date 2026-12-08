@@ -1,5 +1,5 @@
 // Kocie dni: scenes, UI and player actions.
-import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, LAKE_ACTIVITIES, OWNER_OPTIONS, OWNER_DEFAULT } from './data.js';
+import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, LAKE_ACTIVITIES, OWNER_OPTIONS, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
@@ -7,9 +7,11 @@ import {
   FURNITURE, TOOLS, SIGNALS, BROOM, JUG, PUDDLE, TREAT, KIBBLE, CARRIER, CARRIER_BARS,
   ownerSVG, ANGER, BROKEN_HEART, CLOCK_ICON, SCOOP, BATHTUB, SINK, MIRROR, PAPER, PAPER_TRAIL, litterSVG, WASHER, TOWELS,
   FENCE, GATE, GARDEN_TREE, FLOWER_BED, BIRDBATH, PATIO, DOCK, REEDS, DUCK, FISH, FROG, LILY,
+  BUNTING, CLIMB_WALL, BALL_PIT, CAT_WHEEL, DANGLE_TOY, FERN, DAYBED, FEEDER, LEMON_TREE, ROUND_WINDOW, BEAM, LADDER, TRUNK, ATTIC_BOXES, CUSHIONS,
+  BOOKSHELF, FIREPLACE, ARMCHAIR, GLOBE, SCAFFOLD, HAMMER, NAIL, CAKE, PARTY_HAT,
 } from './art.js';
-import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat, makeSick, clockStr, mealAt, nextMeal, mealsFor, due, runAway } from './state.js';
-import { $, sceneEl, modalRoot, modal, closeModal, toast, systemNotify, every, later, runCleanup, onCleanup, burst, wait } from './ui.js';
+import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat, makeSick, clockStr, mealAt, nextMeal, mealsFor, due, runAway, capacity } from './state.js';
+import { $, sceneEl, modalRoot, modal, closeModal, toast, systemNotify, every, later, runCleanup, onCleanup, burst, wait, confetti } from './ui.js';
 import { trainTrick, playSession, strokeSession, medicineGame, vetTool, vetTreat } from './minigames.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand, randInt } from './util.js';
 
@@ -29,6 +31,7 @@ const needsVet = (c) => c.sick || !c.vetDone || (c.nextVetDay && c.nextVetDay <=
 // ---------------------------------------------------------------------------
 function boot() {
   S = load() || newState();
+  layoutHouse();
   setupNav();
   const away = catchUpRealDays();
   if (S.scene === 'intro') {
@@ -254,7 +257,7 @@ function renderAsylum() {
   sceneEl.innerHTML = `
     <div class="asylum">
       <div class="asylum-sign">Cat Asylum</div>
-      ${visiting ? `<p class="asylum-note">You have ${S.cats.length} cat${S.cats.length === 1 ? '' : 's'}. Your house has room for ${RULES.maxCats}. ${S.shelter.length} cats are waiting for a home.</p>` : ''}
+      ${visiting ? `<p class="asylum-note">You have ${S.cats.length} cat${S.cats.length === 1 ? '' : 's'}. Your house fits ${capacity(S)}${S.home.rooms.length < HOUSE_ROOMS.length ? ' (build rooms at home to fit more)' : ''}. ${S.shelter.length} cats are waiting for a home.</p>` : ''}
       <div class="corridor-wrap">
         <button class="walk walk-left" aria-label="Walk left">${ICONS.back}</button>
         <div class="corridor" id="corridor">${S.shelter.length ? S.shelter.map(cageHTML).join('') : '<p class="empty-cages">All the cages are empty today. New cats arrive every few days.</p>'}</div>
@@ -329,7 +332,7 @@ function inspectCat(cat, cage) {
       <button class="btn primary" data-adopt>Adopt for ${euro(cat.price)}</button>
     </div>`, { cls: 'inspect', onClose: () => sceneEl.classList.remove('zoomed') });
   m.querySelector('[data-adopt]').onclick = () => {
-    if (S.cats.length >= RULES.maxCats) return toast(`Your house is full: ${RULES.maxCats} cats is the most you can care for.`, 'warn');
+    if (S.cats.length >= capacity(S)) return houseFull();
     if (S.money < cat.price) return toast(`You need ${euro(cat.price)} but have ${euro(S.money)}.`, 'warn');
     if (cat.name) return confirmAdopt(cat, cat.name);
     askName(cat);
@@ -924,18 +927,39 @@ function itemCard(it) {
 // scaled to the screen, so furniture and cat poses line up at any size.
 const ROOM_W = 1000;
 const HOUSE_H = 450;
-const ROOMS = ['Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Garden'];
+const ROOM_NAMES = {
+  living: 'Living room', kitchen: 'Kitchen', bedroom: 'Bedroom', bathroom: 'Bathroom', garden: 'Garden',
+  ...Object.fromEntries(HOUSE_ROOMS.map((r) => [r.id, r.name])),
+};
+// Rooms in order along the house. Built rooms go between the bathroom and the garden.
+let ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom', 'garden'];
+let ROOMS = ROOM_IDS.map((id) => ROOM_NAMES[id]);
 const at = (room, x) => room * ROOM_W + x;
 const roomOf = (x) => clamp(Math.floor(x / ROOM_W), 0, ROOMS.length - 1);
-const SPOT = {
-  door: at(0, 40),
-  window: at(0, 160), plant: at(0, 318), shelf: at(0, 452), toys: at(0, 520), sofa: at(0, 800), hide: at(0, 690),
-  post: at(0, 392), treeTop: at(0, 160),
-  cupboard: at(1, 286), foodBowl: at(1, 415), waterBowl: at(1, 505), table: at(1, 670), fridge: at(1, 800), tank: at(1, 150),
-  ownBed: at(2, 210), bed: at(2, 505), box: at(2, 675), wardrobe: at(2, 922), tunnelL: at(2, 300), tunnelR: at(2, 478),
-  tub: at(3, 180), sink: at(3, 470), paper: at(3, 600), litter: at(3, 715), washer: at(3, 895),
-  gtreeTop: at(4, 150), birdbath: at(4, 325), flowers: at(4, 485), swing: at(4, 700), sun: at(4, 690), gate: at(4, 895),
+// Where things are inside their room (x from the room's left edge).
+const SPOT_IN = {
+  door: ['living', 40],
+  window: ['living', 160], plant: ['living', 318], shelf: ['living', 452], toys: ['living', 520], sofa: ['living', 800], hide: ['living', 690],
+  post: ['living', 392], treeTop: ['living', 160],
+  cupboard: ['kitchen', 286], foodBowl: ['kitchen', 415], waterBowl: ['kitchen', 505], table: ['kitchen', 670], fridge: ['kitchen', 800], tank: ['kitchen', 150],
+  ownBed: ['bedroom', 210], bed: ['bedroom', 505], box: ['bedroom', 675], wardrobe: ['bedroom', 922], tunnelL: ['bedroom', 300], tunnelR: ['bedroom', 478],
+  tub: ['bathroom', 180], sink: ['bathroom', 470], paper: ['bathroom', 600], litter: ['bathroom', 715], washer: ['bathroom', 895],
+  gtreeTop: ['garden', 150], birdbath: ['garden', 325], flowers: ['garden', 485], swing: ['garden', 700], sun: ['garden', 690], gate: ['garden', 895],
+  climbTop: ['playroom', 140], pit: ['playroom', 440], wheel: ['playroom', 715], dangle: ['playroom', 896],
+  fern: ['sunroom', 115], daybed: ['sunroom', 400], feeder: ['sunroom', 650], lemon: ['sunroom', 790],
+  ladder: ['attic', 236], beam: ['attic', 480], trunk: ['attic', 425], boxes: ['attic', 715], cushions: ['attic', 915],
+  shelfTop: ['library', 150], bookshelf: ['library', 300], fire: ['library', 460], armchair: ['library', 750], globe: ['library', 860],
 };
+const SPOT = {};
+// Recompute the room order and every spot from the rooms the player has.
+function layoutHouse() {
+  ROOM_IDS = ['living', 'kitchen', 'bedroom', 'bathroom', ...S.home.rooms, 'garden'];
+  ROOMS = ROOM_IDS.map((id) => ROOM_NAMES[id]);
+  for (const [k, [room, x]] of Object.entries(SPOT_IN)) {
+    const i = ROOM_IDS.indexOf(room);
+    SPOT[k] = i < 0 ? -9999 : at(i, x);
+  }
+}
 const FURN_KEY = { 'furn-post': 'post', 'furn-tree': 'tree', 'furn-tank': 'tank', 'furn-tunnel': 'tunnel', 'furn-swing': 'swing' };
 const hasFurn = (key) => S.home.furniture.some((id) => FURN_KEY[id] === key);
 let actors = [];
@@ -978,20 +1002,131 @@ const OBJECTS = {
   flowers:   { name: 'Flower bed', options: () => [interact('sniff the flowers', { spot: 'flowers', line: '*achoo!* just pollen', mood: 'happy' }), interact('dig in the flower bed', { spot: 'flowers', pose: 'digging', trait: 'play', line: '*dig dig dig*', mood: 'happy' })] },
   sun:       { name: 'Sunny patio', options: () => [interact('sunbathe on the warm stones', { spot: 'sun', pose: 'sunbathe', mood: 'sleep', ms: 8000, line: '*so warm…*' })] },
   swing:     { name: 'Hammock', options: () => [interact('nap in the hammock', { spot: 'swing', pose: 'in-hammock', mood: 'sleep', ms: 8000 })] },
+  climb:     { name: 'Climbing wall', options: () => [interact('climb the climbing wall', { spot: 'climbTop', pose: 'on-climb', trait: 'explore', line: 'top of the world!', mood: 'happy', ms: 7000 })] },
+  pit:       { name: 'Ball pit', options: () => [interact('dive into the ball pit', { spot: 'pit', pose: 'in-pit', trait: 'play', line: '*splash!*', mood: 'happy', ms: 6000, anim: ['.o-pit', 'splash', 1400] })] },
+  wheel:     { name: 'Cat wheel', options: () => [interact('run in the cat wheel', { spot: 'wheel', pose: 'in-wheel', trait: 'play', line: 'zoom zoom!', mood: 'happy', ms: 5000, anim: ['.o-wheel', 'spin', 4500] })] },
+  dangle:    { name: 'Dangling mouse', options: () => [interact('bat at the dangling mouse', { spot: 'dangle', pose: 'paw-up', trait: 'play', line: '*bat bat*', mood: 'happy', anim: ['.o-dangle', 'swing', 2600] })] },
+  fern:      { name: 'Big fern', options: () => [interact('hide behind the fern', { spot: 'fern', pose: 'behind', trait: 'hide', line: '*peeks out*', mood: 'calm', trust: 2 })] },
+  daybed:    { name: 'Daybed', options: () => [interact('nap in the sun on the daybed', { spot: 'daybed', pose: 'on-daybed', mood: 'sleep', ms: 8000, line: '*so warm…*' })] },
+  feeder:    { name: 'Bird feeder', options: () => [interact('watch the birds at the feeder', { spot: 'feeder', line: '*chatters at the birds*', mood: 'calm', ms: 5000, anim: ['.o-feeder', 'flutter', 2500] })] },
+  lemon:     { name: 'Lemon tree', options: () => [interact('bat at a lemon', { spot: 'lemon', pose: 'paw-up', trait: 'play', line: '*sniff*… sour!', mood: 'happy', anim: ['.o-lemon', 'drop', 3200] })] },
+  beam:      { name: 'Wooden beam', options: () => [interact('climb up onto the beam', { spot: 'beam', pose: 'on-beam', trait: 'explore', line: 'nobody can reach me up here!', mood: 'happy', ms: 7000 })] },
+  ladder:    { name: 'Rope ladder', options: () => [interact('climb the rope ladder to the beam', { spot: 'beam', pose: 'on-beam', trait: 'explore', line: 'nobody can reach me up here!', mood: 'happy', ms: 7000 })] },
+  trunk:     { name: 'Old trunk', options: () => [interact('explore the old trunk', { spot: 'trunk', pose: 'in-trunk', trait: 'explore', line: '*sniffs old treasures*', mood: 'calm', ms: 5500, anim: ['.o-trunk', 'open', 5500] })] },
+  boxes:     { name: 'Boxes', options: () => [interact('hide among the boxes', { spot: 'boxes', pose: 'behind', trait: 'hide', line: '*rustle rustle*', mood: 'calm', trust: 2 })] },
+  cushions:  { name: 'Cushions', options: () => [interact('curl up on the cushions', { spot: 'cushions', pose: 'on-cushions', mood: 'sleep', ms: 8000 })] },
+  bookshelf: { name: 'Bookshelf', options: () => [interact('climb the bookshelf', { spot: 'shelfTop', pose: 'on-bookshelf', trait: 'explore', line: 'mrrp!', mood: 'happy', ms: 7000 }), interact('knock a book off', { spot: 'bookshelf', pose: 'paw-up', trait: 'explore', line: '*pat pat… thud!*', mood: 'happy', anim: ['.o-bookshelf', 'drop', 3200] })] },
+  fire:      { name: 'Fireplace', options: () => [interact('warm up by the fire', { spot: 'fire', pose: 'sunbathe', mood: 'sleep', ms: 8000, line: '*toasty…*' })] },
+  armchair:  { name: 'Armchair', options: () => [interact('curl up in the armchair', { spot: 'armchair', pose: 'in-armchair', mood: 'sleep', ms: 8000 })] },
+  globe:     { name: 'Globe', options: () => [interact('spin the globe', { spot: 'globe', pose: 'paw-up', trait: 'play', line: '*spin!*', mood: 'happy', anim: ['.o-globe', 'spin', 3000] })] },
   gate:      { name: 'Garden gate', options: () => [interact('look through the gate', { spot: 'gate', line: '*stares at the world outside*', mood: 'calm', trait: 'explore' })] },
 };
 // Objects the cats visit on their own, per room.
-const autoExplore = (room) => [
-  ['sofa', 'window', 'plant', ...(hasFurn('post') ? ['post'] : []), ...(hasFurn('tree') ? ['tree', 'tree'] : [])],
-  ['table', 'fridge', 'cupboard', ...(hasFurn('tank') ? ['tank', 'tank'] : [])],
-  ['ownBed', 'wardrobe', 'box', ...(hasFurn('tunnel') ? ['tunnel'] : [])],
-  ['tub', 'sink', 'washer', 'litter'],
-  ['gtree', 'flowers', 'birdbath', 'sun', 'gate', ...(hasFurn('swing') ? ['swing', 'swing'] : [])],
-][room];
+const autoExplore = (room) => ({
+  living: ['sofa', 'window', 'plant', ...(hasFurn('post') ? ['post'] : []), ...(hasFurn('tree') ? ['tree', 'tree'] : [])],
+  kitchen: ['table', 'fridge', 'cupboard', ...(hasFurn('tank') ? ['tank', 'tank'] : [])],
+  bedroom: ['ownBed', 'wardrobe', 'box', ...(hasFurn('tunnel') ? ['tunnel'] : [])],
+  bathroom: ['tub', 'sink', 'washer', 'litter'],
+  garden: ['gtree', 'flowers', 'birdbath', 'sun', 'gate', ...(hasFurn('swing') ? ['swing', 'swing'] : [])],
+  playroom: ['climb', 'pit', 'wheel', 'dangle'],
+  sunroom: ['daybed', 'daybed', 'feeder', 'fern', 'lemon'],
+  attic: ['beam', 'trunk', 'boxes', 'cushions'],
+  library: ['bookshelf', 'fire', 'fire', 'armchair', 'globe'],
+}[ROOM_IDS[room]] || []);
 
 const obj = (key, cls, html) => `<div class="obj ${cls}" data-obj="${key}" role="button" tabindex="0" aria-label="${OBJECTS[key].name}">${html}</div>`;
 
+// The inside of each room, in room coordinates (1000 x 450).
+const ROOM_HTML = {
+  living: () => `
+      <div class="rm-wall"></div><div class="rm-floor"></div><div class="rug rug-living"></div>
+      <div class="deco d-clock">${WALL_CLOCK}</div>
+      <div class="deco d-art1">${frameSVG(['#9fd0e8', '#cfe8f3', '#eef7fb'], '#3f7fb0')}</div>
+      <div class="deco d-art2">${frameSVG(['#c9b3e6', '#e6d8f3', '#f6effb'], '#6a8f5c')}</div>
+      <div class="deco d-lamp">${FLOOR_LAMP}</div>
+      ${obj('window', 'o-window', WINDOW)}
+      ${obj('shelf', 'o-shelf', `${SHELF}<div class="r-vase">${VASE}</div>`)}
+      ${obj('tree', 'o-tree', FURNITURE['furn-tree']())}
+      ${obj('plant', 'o-plant', PLANT)}
+      ${obj('post', 'o-post', FURNITURE['furn-post']())}
+      <div class="obj o-toys" data-obj="toys" id="toys" role="button" tabindex="0" aria-label="Toys"></div>
+      ${obj('shards', 'o-shards', SHARDS)}
+      ${obj('sofa', 'o-sofa', SOFA)}`,
+  kitchen: () => `
+      <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div>
+      <div class="deco d-kwindow">${windowSVG('#7cc4be', '#4f9a96')}</div>
+      <div class="deco d-kclock">${WALL_CLOCK}</div>
+      <div class="deco d-pendant">${PENDANT}</div>
+      <div class="o-upper">${UPPER_CABINETS}</div>
+      ${obj('cupboard', 'o-counter', COUNTER)}
+      ${obj('tank', 'o-tank', FURNITURE['furn-tank']('0 10 120 94'))}
+      <div class="obj o-bowl o-food" data-obj="foodBowl" id="bowl-food" role="button" tabindex="0" aria-label="Food bowl"></div>
+      <div class="obj o-bowl o-water" data-obj="waterBowl" id="bowl-water" role="button" tabindex="0" aria-label="Water bowl"></div>
+      ${obj('table', 'o-table', TABLE)}
+      ${obj('fridge', 'o-fridge', FRIDGE)}`,
+  bedroom: () => `
+      <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div><div class="rug"></div>
+      <div class="deco d-bwindow">${windowSVG('#b79ad9', '#8f6fbd')}</div>
+      <div class="deco d-lights">${STRING_LIGHTS}</div>
+      <div class="o-frame">${FRAME}</div>
+      ${obj('ownBed', 'o-bigbed', BIGBED)}
+      <div class="obj o-catbed" data-obj="bed" id="bed" role="button" tabindex="0" aria-label="Cat bed"></div>
+      ${obj('box', 'o-box', BOX)}
+      ${obj('wardrobe', 'o-wardrobe', WARDROBE)}
+      ${obj('tunnel', 'o-tunnel', FURNITURE['furn-tunnel']())}`,
+  bathroom: () => `
+      <div class="rm-wall"></div><div class="rm-floor"></div><div class="bath-mat"></div>
+      <div class="deco d-towels">${TOWELS}</div>
+      <div class="deco d-mirror">${MIRROR}</div>
+      <div class="deco d-bwin">${windowSVG('#9fd0e8', '#6aa6c8')}</div>
+      ${obj('tub', 'o-tub', BATHTUB)}
+      ${obj('sink', 'o-sink', SINK)}
+      ${obj('paper', 'o-paper', PAPER)}
+      <div class="obj o-trail" data-obj="trail" role="button" tabindex="0" aria-label="Unrolled paper">${PAPER_TRAIL}</div>
+      <div class="obj o-litter" data-obj="litter" id="litter" role="button" tabindex="0" aria-label="Litter box"></div>
+      ${obj('washer', 'o-washer', WASHER)}`,
+  garden: () => `
+      <div class="rm-wall"><div class="g-sun"></div><div class="clouds"><i></i><i></i></div><div class="g-hedge"></div></div>
+      <div class="rm-floor"></div>
+      <div class="deco d-fence">${FENCE}</div>
+      ${obj('gtree', 'o-gtree', GARDEN_TREE)}
+      ${obj('birdbath', 'o-birdbath', BIRDBATH)}
+      ${obj('sun', 'o-patio', PATIO)}
+      ${obj('flowers', 'o-flowers', FLOWER_BED)}
+      ${obj('swing', 'o-swing', FURNITURE['furn-swing']())}
+      ${obj('gate', 'o-gate', GATE)}`,
+  playroom: () => `
+      <div class="rm-wall"></div><div class="rm-floor"></div>
+      <div class="deco d-bunting">${BUNTING}</div>
+      ${obj('climb', 'o-climb', CLIMB_WALL)}
+      ${obj('pit', 'o-pit', BALL_PIT)}
+      ${obj('wheel', 'o-wheel', CAT_WHEEL)}
+      ${obj('dangle', 'o-dangle', DANGLE_TOY)}`,
+  sunroom: () => `
+      <div class="rm-wall"><div class="sun-glass"></div></div><div class="rm-floor"></div><div class="sunbeams"></div>
+      ${obj('feeder', 'o-feeder', FEEDER)}
+      ${obj('fern', 'o-fern', FERN)}
+      ${obj('daybed', 'o-daybed', DAYBED)}
+      ${obj('lemon', 'o-lemon', LEMON_TREE)}`,
+  attic: () => `
+      <div class="rm-wall"></div><div class="rm-floor"></div><div class="attic-roof"></div>
+      <div class="deco d-roundwin">${ROUND_WINDOW}</div>
+      ${obj('beam', 'o-beam', BEAM)}
+      ${obj('ladder', 'o-ladder', LADDER)}
+      ${obj('trunk', 'o-trunk', TRUNK)}
+      ${obj('boxes', 'o-boxes', ATTIC_BOXES)}
+      ${obj('cushions', 'o-cushions', CUSHIONS)}`,
+  library: () => `
+      <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div><div class="rug rug-library"></div>
+      ${obj('bookshelf', 'o-bookshelf', BOOKSHELF)}
+      ${obj('fire', 'o-fireplace', FIREPLACE)}
+      ${obj('armchair', 'o-armchair', ARMCHAIR)}
+      ${obj('globe', 'o-globe', GLOBE)}`,
+};
+const roomHTML = (id, i) => `<section class="rm rm-${id}" data-room-id="${id}" style="left:${i * ROOM_W}px">${ROOM_HTML[id]()}</section>`;
+
 function renderHome() {
+  layoutHouse();
   const first = firstCat();
   if (S.phase === 'toHome') {
     S.phase = 'toShop';
@@ -1009,69 +1144,8 @@ function renderHome() {
     <div class="house-wrap" id="house-wrap">
       <div class="house" id="house">
         <div class="house-sizer" id="house-sizer">
-          <div class="track" id="track">
-            <section class="rm rm-living">
-              <div class="rm-wall"></div><div class="rm-floor"></div><div class="rug rug-living"></div>
-              <div class="deco d-clock">${WALL_CLOCK}</div>
-              <div class="deco d-art1">${frameSVG(['#9fd0e8', '#cfe8f3', '#eef7fb'], '#3f7fb0')}</div>
-              <div class="deco d-art2">${frameSVG(['#c9b3e6', '#e6d8f3', '#f6effb'], '#6a8f5c')}</div>
-              <div class="deco d-lamp">${FLOOR_LAMP}</div>
-              ${obj('window', 'o-window', WINDOW)}
-              ${obj('shelf', 'o-shelf', `${SHELF}<div class="r-vase">${VASE}</div>`)}
-              ${obj('tree', 'o-tree', FURNITURE['furn-tree']())}
-              ${obj('plant', 'o-plant', PLANT)}
-              ${obj('post', 'o-post', FURNITURE['furn-post']())}
-              <div class="obj o-toys" data-obj="toys" id="toys" role="button" tabindex="0" aria-label="Toys"></div>
-              ${obj('shards', 'o-shards', SHARDS)}
-              ${obj('sofa', 'o-sofa', SOFA)}
-            </section>
-            <section class="rm rm-kitchen">
-              <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div>
-              <div class="deco d-kwindow">${windowSVG('#7cc4be', '#4f9a96')}</div>
-              <div class="deco d-kclock">${WALL_CLOCK}</div>
-              <div class="deco d-pendant">${PENDANT}</div>
-              <div class="o-upper">${UPPER_CABINETS}</div>
-              ${obj('cupboard', 'o-counter', COUNTER)}
-              ${obj('tank', 'o-tank', FURNITURE['furn-tank']('0 10 120 94'))}
-              <div class="obj o-bowl o-food" data-obj="foodBowl" id="bowl-food" role="button" tabindex="0" aria-label="Food bowl"></div>
-              <div class="obj o-bowl o-water" data-obj="waterBowl" id="bowl-water" role="button" tabindex="0" aria-label="Water bowl"></div>
-              ${obj('table', 'o-table', TABLE)}
-              ${obj('fridge', 'o-fridge', FRIDGE)}
-            </section>
-            <section class="rm rm-bedroom">
-              <div class="rm-wall"></div><div class="rm-band"></div><div class="rm-floor"></div><div class="rug"></div>
-              <div class="deco d-bwindow">${windowSVG('#b79ad9', '#8f6fbd')}</div>
-              <div class="deco d-lights">${STRING_LIGHTS}</div>
-              <div class="o-frame">${FRAME}</div>
-              ${obj('ownBed', 'o-bigbed', BIGBED)}
-              <div class="obj o-catbed" data-obj="bed" id="bed" role="button" tabindex="0" aria-label="Cat bed"></div>
-              ${obj('box', 'o-box', BOX)}
-              ${obj('wardrobe', 'o-wardrobe', WARDROBE)}
-              ${obj('tunnel', 'o-tunnel', FURNITURE['furn-tunnel']())}
-            </section>
-            <section class="rm rm-bathroom">
-              <div class="rm-wall"></div><div class="rm-floor"></div><div class="bath-mat"></div>
-              <div class="deco d-towels">${TOWELS}</div>
-              <div class="deco d-mirror">${MIRROR}</div>
-              <div class="deco d-bwin">${windowSVG('#9fd0e8', '#6aa6c8')}</div>
-              ${obj('tub', 'o-tub', BATHTUB)}
-              ${obj('sink', 'o-sink', SINK)}
-              ${obj('paper', 'o-paper', PAPER)}
-              <div class="obj o-trail" data-obj="trail" role="button" tabindex="0" aria-label="Unrolled paper">${PAPER_TRAIL}</div>
-              <div class="obj o-litter" data-obj="litter" id="litter" role="button" tabindex="0" aria-label="Litter box"></div>
-              ${obj('washer', 'o-washer', WASHER)}
-            </section>
-            <section class="rm rm-garden">
-              <div class="rm-wall"><div class="g-sun"></div><div class="clouds"><i></i><i></i></div><div class="g-hedge"></div></div>
-              <div class="rm-floor"></div>
-              <div class="deco d-fence">${FENCE}</div>
-              ${obj('gtree', 'o-gtree', GARDEN_TREE)}
-              ${obj('birdbath', 'o-birdbath', BIRDBATH)}
-              ${obj('sun', 'o-patio', PATIO)}
-              ${obj('flowers', 'o-flowers', FLOWER_BED)}
-              ${obj('swing', 'o-swing', FURNITURE['furn-swing']())}
-              ${obj('gate', 'o-gate', GATE)}
-            </section>
+          <div class="track" id="track" style="width:${ROOMS.length * ROOM_W}px">
+            ${ROOM_IDS.map((id, i) => roomHTML(id, i)).join('')}
             <div id="messes"></div>
             <div class="house-fx" id="house-fx"></div>
           </div>
@@ -1094,6 +1168,8 @@ function renderHome() {
   arriving = null;
   renderHomePanel();
   setupHouse();
+  if (S.home.building) later(450, () => startConstruction());
+  if (S.birthdays?.length) later(900, celebrateBirthdays);
   every(3000, () => actors.forEach((a, i) => later(i * 700, () => a.brain())));
   later(400, () => actors.forEach((a) => a.brain()));
   onCleanup(() => { actors = []; });
@@ -1308,6 +1384,7 @@ function letCatInteract(key, spec) {
     if (spec.washer) { const w = $('.o-washer'); w?.classList.add('spinning'); later(5000, () => w?.classList.remove('spinning')); }
     if (spec.drip) a.fx('<b></b>', 'splash', 3, 0.4);
     if (spec.birds) { const t = $('.o-gtree'); t?.classList.add('flutter'); later(2500, () => t?.classList.remove('flutter')); }
+    if (spec.anim) { const [sel, cls, ms] = spec.anim; const el = $(sel); if (el) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); later(ms, () => el.classList.remove(cls)); } }
     rewardExplore(cat, key, spec);
   });
 }
@@ -1349,6 +1426,10 @@ function renderHomePanel() {
         <span class="ct-face">${catSVG(c, c.sick ? 'sick' : 'calm', 'tab')}</span><span>${h(c.name)}</span>
         ${c.away ? '<i class="dot blue" title="Ran away"></i>' : c.sick ? '<i class="dot red" title="Sick"></i>' : needsCare(c) ? '<i class="dot" title="Needs care now"></i>' : ''}</button>`).join('')}</div>` : '';
     const alerts = [];
+    if (S.home.building) {
+      const r = HOUSE_ROOMS.find((x) => x.id === S.home.building);
+      alerts.push(`<div class="alert build-alert"><span><b>Building the ${h(r.name.toLowerCase())}.</b> Tap the nails in the new room to help the builder hammer them in. <span class="bar wide"><i id="build-bar" style="width:${Math.round((buildNails.done / NAILS) * 100)}%"></i></span></span><button class="btn small primary" data-build-go>Show me</button></div>`);
+    }
     if (cat.away) {
       alerts.push(`<div class="alert"><span><b>${n} ran away!</b> A neighbour saw ${n} down by the lake. Go and bring ${n} home before dark.</span><button class="btn small primary" data-act="lake">Go to the lake</button></div>`);
     }
@@ -1387,7 +1468,7 @@ function renderHomePanel() {
           <button class="btn sleep ${S.clock >= CLOCK.bedtime ? 'late' : ''}" data-act="sleep">${ICONS.moon} Sleep · next day</button>
         </div>
       </div>
-      ${S.cats.length < RULES.maxCats ? `<p class="small muted adopt-hint">Room for more cats: visit the cat asylum on the map (${S.cats.length}/${RULES.maxCats}).</p>` : ''}`;
+      ${houseLine()}`;
   }
   panel.innerHTML = html || `<p>${n} is settling in.</p>`;
   panel.onclick = onHomeClick;
@@ -1423,6 +1504,7 @@ function onHomeClick(e) {
   if (u) return unpack(+u.dataset.unpack);
   const s = e.target.closest('[data-sel]');
   if (s) { select(+s.dataset.sel); afterAction(); const a = curActor(); if (a) { centerOn(a.x); a.say('mrrp?'); } return; }
+  if (e.target.closest('[data-build-go]')) return centerOn(at(ROOM_IDS.indexOf(S.home.building), ROOM_W / 2));
   const a = e.target.closest('[data-act]');
   if (a) runAction(a.dataset.act);
 }
@@ -1430,7 +1512,7 @@ function onHomeClick(e) {
 // Runs a care action and walks the view to where it happens.
 // How much each action bothers the cat (treats calm it down).
 const ANNOY = { pet: 10, brush: 10, play: 6, teach: 10, show: 8, walk: 5, treat: -25, catnip: -10 };
-const NOT_CAT = ['map', 'pantry', 'tidy', 'tidyPaper', 'clean', 'litter', 'sleep', 'wait', 'lake'];
+const NOT_CAT = ['map', 'pantry', 'tidy', 'tidyPaper', 'clean', 'litter', 'sleep', 'wait', 'lake', 'build'];
 
 function runAction(k) {
   const fn = ACTIONS[k];
@@ -1517,14 +1599,15 @@ function showWelcomeHome() {
     <p><b>Every day</b>, come back to:</p>
     <ul class="ticks"><li>Play with ${n}: move the toy and let ${n} pounce</li><li>Give ${n} food and water <b>three times a day</b>: at breakfast, lunch and dinner. Not all at once!</li><li>Keep the litter box clean</li></ul>
     <p>Teach tricks with hand signals, pet and brush ${n} by stroking the fur, and tap things in the five rooms of the house. Don't pester ${n} too much, or ${n} gets cross and trusts you less. If ${n} gets sick, take ${n} to the vet. Some cats slip out to the lake: go and find them.</p>
-    <p class="small muted">A new day starts each real day, or when you choose Sleep. ${n} ages one year every ${RULES.daysPerYear} days, needs the vet every ${RULES.vetInterval} days, and there are new missions every week. You can adopt up to ${RULES.maxCats} cats.</p>
+    <p class="small muted">A new day starts each real day, or when you choose Sleep. ${n} ages one year every ${RULES.daysPerYear} days, needs the vet every ${RULES.vetInterval} days, and there are new missions every week. Your house fits ${capacity(S)} cats, and you can build new rooms to fit up to ${RULES.maxCats}.</p>
     <div class="row-end"><button class="btn primary" data-close>Let's go</button></div>`);
 }
 
 // ---- cats at home ------------------------------------------------------------
 const POSES = ['behind', 'on-sofa', 'on-shelf', 'on-table', 'on-bigbed', 'on-tree', 'in-bed', 'in-box', 'in-wardrobe', 'in-cupboard', 'in-tunnel',
   'eating', 'pounce', 'shake', 'scratching', 'sneeze', 'hunch', 'headshake', 'rub', 'zoomies',
-  'in-tub', 'in-sink', 'paw-up', 'in-litter', 'on-gtree', 'on-birdbath', 'digging', 'sunbathe', 'in-hammock', 'in-flowers', 'jump-gate'];
+  'in-tub', 'in-sink', 'paw-up', 'in-litter', 'on-gtree', 'on-birdbath', 'digging', 'sunbathe', 'in-hammock', 'in-flowers', 'jump-gate',
+  'on-climb', 'in-pit', 'in-wheel', 'on-daybed', 'on-beam', 'in-trunk', 'on-cushions', 'on-bookshelf', 'in-armchair'];
 const TRICK_ANIMS = TRICKS.map((t) => `do-${t.anim}`);
 
 class Actor {
@@ -1605,7 +1688,10 @@ class Actor {
   // Shy cats hide: behind the sofa, in the cupboard or in the box, whichever room they are in.
   hide() {
     const room = roomOf(this.x);
-    const [spot, cls] = [[SPOT.hide, 'behind'], [SPOT.cupboard, 'in-cupboard'], [SPOT.box, 'in-box'], [SPOT.tub, 'in-tub'], [SPOT.flowers, 'in-flowers']][room];
+    const [spot, cls] = {
+      living: [SPOT.hide, 'behind'], kitchen: [SPOT.cupboard, 'in-cupboard'], bedroom: [SPOT.box, 'in-box'], bathroom: [SPOT.tub, 'in-tub'],
+      garden: [SPOT.flowers, 'in-flowers'], playroom: [SPOT.pit, 'in-pit'], sunroom: [SPOT.fern, 'behind'], attic: [SPOT.boxes, 'behind'], library: [SPOT.armchair, 'behind'],
+    }[ROOM_IDS[room]] || [SPOT.hide, 'behind'];
     this.moveTo(spot, () => { this.pose(cls); this.setMood('calm'); });
   }
   investigate(x) {
@@ -1670,7 +1756,8 @@ class Actor {
     const t = cat.trust / 100;
     const sel = this.id === S.sel;
     // Cats often follow you around; shy ones less so.
-    const room = chance(cat.personality === 'shy' ? 0.35 + t * 0.4 : sel ? 0.65 : 0.4) ? viewRoom : randInt(0, ROOMS.length - 1);
+    let room = chance(cat.personality === 'shy' ? 0.35 + t * 0.4 : sel ? 0.65 : 0.4) ? viewRoom : randInt(0, ROOMS.length - 1);
+    if (ROOM_IDS[room] === S.home.building) room = 0; // cats keep out of the building site
 
     if (cat.sick) {
       // Very sick cats stay in bed. Others rest, but keep showing their symptoms.
@@ -2334,6 +2421,7 @@ const ACTIONS = {
   },
 
   lake: () => travel('lake'),
+  build: () => showBuild(),
 
   // Skip ahead to the next meal time.
   wait() {
@@ -2528,11 +2616,35 @@ function showMorning(msgs, away = false) {
     <h2>Good morning! Day ${S.day}</h2>
     <ul class="morning">${msgs.map((t) => `<li class="${/sick|unwell|Emergency|vet/i.test(t) ? 'bad' : ''}">${h(t)}</li>`).join('')}</ul>
     ${S.cats.length && S.phase === 'free' ? `<p class="small muted">Today: play with ${listJoin(S.cats.map((c) => h(c.name)))}, and give food and water at breakfast, lunch and dinner.</p>` : ''}
-    <div class="row-end">${sick.map((c) => `<button class="btn" data-vet="${c.id}">Take ${h(c.name)} to the vet</button>`).join('')}<button class="btn primary" data-close>Start the day</button></div>`, { cls: away ? 'away' : '' });
+    <div class="row-end">${sick.map((c) => `<button class="btn" data-vet="${c.id}">Take ${h(c.name)} to the vet</button>`).join('')}<button class="btn primary" data-close>Start the day</button></div>`, { cls: away ? 'away' : '', onClose: () => setTimeout(celebrateBirthdays, 250) });
   m.addEventListener('click', (e) => {
     const v = e.target.closest('[data-vet]');
-    if (v) { closeModal(); takeToVet(+v.dataset.vet); }
+    if (v) { closeModal(); takeToVet(+v.dataset.vet); setTimeout(celebrateBirthdays, 2600); }
   });
+}
+
+// A cat had a birthday: confetti, a cake and a card.
+function celebrateBirthdays() {
+  if (!S.birthdays?.length || S.scene === 'intro') return;
+  if (modalRoot.firstElementChild) { setTimeout(celebrateBirthdays, 1500); return; }
+  const list = S.birthdays.splice(0).map((b) => ({ cat: S.cats.find((c) => c.id === b.id), age: b.age })).filter((x) => x.cat);
+  save(S);
+  if (!list.length) return;
+  for (const { cat } of list) cat.happiness = clamp(cat.happiness + 5, 0, 100);
+  confetti(150);
+  const one = list.length === 1;
+  const m = modal(`
+    <div class="bday">
+      <div class="bday-cats">${list.map(({ cat, age }) => `<div class="bday-cat"><div class="bday-pic"><div class="bday-hat">${PARTY_HAT}</div>${catSVG(cat, 'happy', `bd${cat.id}`)}</div><b>${h(cat.name)}</b><small>now ${age} year${age === 1 ? '' : 's'} old</small></div>`).join('')}</div>
+      <div class="bday-cake">${CAKE}</div>
+      <h2>Happy birthday${one ? `, ${h(list[0].cat.name)}` : ', ' + listJoin(list.map((x) => h(x.cat.name)))}!</h2>
+      <p>${one ? `${h(list[0].cat.name)} is ${list[0].age} year${list[0].age === 1 ? '' : 's'} old today` : `${list.length === 2 ? 'Two' : list.length} birthdays on the same day`}. Give ${one ? h(list[0].cat.name) : 'them'} some extra cuddles today!</p>
+      <div class="row-end"><button class="btn ghost" id="bday-more">More confetti!</button><button class="btn primary" data-close>Hooray!</button></div>
+    </div>`, {
+    cls: 'bday-modal',
+    onClose: () => list.forEach(({ cat }, i) => later(300 + i * 400, () => { const a = actorOf(cat.id); if (a) { a.setMood('happy'); a.say('mrrrow!', 2200); a.fx(HEART, 'heart', 3); } })),
+  });
+  m.querySelector('#bday-more').onclick = () => confetti(110);
 }
 
 // ---------------------------------------------------------------------------
@@ -2597,9 +2709,10 @@ function showBag() {
     </ul>
     <div class="row-between">
       <button class="btn ghost danger" id="new-game">New game</button>
-      <span><button class="btn" id="bag-look">Change your look</button> <button class="btn primary" data-close>Close</button></span>
+      <span><button class="btn" id="bag-build">Build a room</button> <button class="btn" id="bag-look">Change your look</button> <button class="btn primary" data-close>Close</button></span>
     </div>`);
   m.querySelector('#bag-look').onclick = () => { closeModal(); showLook(); };
+  m.querySelector('#bag-build').onclick = () => { closeModal(); showBuild(); };
   m.querySelector('#new-game').onclick = () => {
     const c = modal(`<h2>Start a new game?</h2><p>This deletes your progress with ${listJoin(S.cats.map((x) => h(x.name)))}.</p>
       <div class="row-end"><button class="btn ghost" data-close>Cancel</button><button class="btn primary danger" id="confirm-new">Start over</button></div>`);
@@ -2614,6 +2727,131 @@ function showBag() {
 }
 
 // Change how you look: hair, skin and clothes. The default is a girl.
+// ---------------------------------------------------------------------------
+// House upgrades: build a new room to fit one more cat. You help the builder
+// by hammering in the nails; then the scaffolding comes down.
+// ---------------------------------------------------------------------------
+const NAILS = 8;
+const NAIL_SPOTS = [[150, 110], [300, 210], [170, 330], [420, 90], [610, 120], [820, 200], [700, 330], [880, 360]];
+const BUILDER_LOOK = { hair: 'short', hairColor: '#4a2e1f', skin: '#c18a5e', face: 'grin', topStyle: 'tee', top: '#f2a541', bottom: 'overalls', bottomColor: '#4a6fa5', shoes: 'boots', shoeColor: '#6b4226', hat: 'hardhat' };
+let buildNails = { done: 0 };
+
+function houseLine() {
+  const cap = capacity(S);
+  const more = S.home.rooms.length < HOUSE_ROOMS.length;
+  if (S.cats.length < cap) return `<p class="small muted adopt-hint">Room for more cats: visit the cat asylum on the map (${S.cats.length}/${cap}).${more ? ' <button class="linklike" data-act="build">Build a new room</button>' : ''}</p>`;
+  if (more && !S.home.building) return `<p class="small muted adopt-hint">Your house is full (${S.cats.length}/${cap} cats). <button class="linklike" data-act="build">Build a new room</button> to fit another cat.</p>`;
+  return '';
+}
+
+function houseFull() {
+  sceneEl.classList.remove('zoomed'); // leaving the cat close-up in the asylum
+  const more = S.home.rooms.length < HOUSE_ROOMS.length;
+  const m = modal(`<h2>Your house is full</h2>
+    <p>Your house fits ${capacity(S)} cats, and you have ${S.cats.length}.${S.home.building ? ' The builders are still working on your new room: go home and help them finish it.' : more ? ' Build a new room to make space for one more cat.' : ` ${RULES.maxCats} cats is the most you can care for.`}</p>
+    <div class="row-end"><button class="btn ghost" data-close>OK</button>${more && !S.home.building ? '<button class="btn primary" id="full-build">Build a room</button>' : ''}</div>`);
+  m.querySelector('#full-build')?.addEventListener('click', () => { closeModal(); showBuild(); });
+}
+
+// A small picture of a room: the real room, scaled down.
+const roomPreview = (id) => `<div class="bp-room"><div class="bp-inner">${roomHTML(id, 0)}</div></div>`;
+
+function showBuild() {
+  if (S.home.building) {
+    const r = HOUSE_ROOMS.find((x) => x.id === S.home.building);
+    return toast(`The builders are working on the ${h(r.name.toLowerCase())}. Go home and help them finish it.`);
+  }
+  const cap = capacity(S);
+  const m = modal(`
+    <h2>Build a new room</h2>
+    <p>Your house fits <b>${cap} cat${cap === 1 ? '' : 's'}</b> and you have ${S.cats.length}. Every new room makes space for one more cat, up to ${RULES.maxCats}. You have ${euro(S.money)}.</p>
+    <div class="blueprints">${HOUSE_ROOMS.map((r) => {
+      const built = S.home.rooms.includes(r.id);
+      return `<div class="blueprint ${built ? 'built' : ''}">
+        ${roomPreview(r.id)}
+        <div class="bp-text"><h3>${r.name}</h3><p class="small muted">${r.note}</p></div>
+        <div class="bp-foot">${built ? '<span class="tag">Built</span>' : `<b>${euro(r.price)}</b><button class="btn small primary" data-build="${r.id}" ${S.money < r.price ? 'disabled' : ''}>Build · +1 cat</button>`}</div>
+      </div>`;
+    }).join('')}</div>
+    <div class="row-end"><button class="btn ghost" data-close>Close</button></div>`, { cls: 'build-modal' });
+  const fitPreviews = () => m.querySelectorAll('.bp-room').forEach((el) => { el.firstElementChild.style.transform = `scale(${el.clientWidth / ROOM_W})`; });
+  requestAnimationFrame(fitPreviews);
+  setTimeout(fitPreviews, 300); // after the modal's opening animation
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-build]');
+    if (!b) return;
+    const r = HOUSE_ROOMS.find((x) => x.id === b.dataset.build);
+    if (S.money < r.price) return toast(`You need ${euro(r.price)} but have ${euro(S.money)}.`, 'warn');
+    S.money -= r.price;
+    S.home.rooms.push(r.id);
+    S.home.building = r.id;
+    buildNails = { done: 0 };
+    save(S);
+    closeModal();
+    updateChrome();
+    if (S.scene === 'home') go('home');
+    else toast(`The builders are on their way! Go home to help build the ${h(r.name.toLowerCase())}.`, 'good');
+  });
+}
+
+function startConstruction() {
+  const id = S.home.building;
+  const room = ROOM_IDS.indexOf(id);
+  const sec = $(`.rm-${id}`);
+  if (!id || room < 0 || !sec) return;
+  const r = HOUSE_ROOMS.find((x) => x.id === id);
+  buildNails = { done: 0 };
+  centerOn(at(room, ROOM_W / 2));
+  const site = document.createElement('div');
+  site.className = 'build-site';
+  site.innerHTML = `<div class="bs-blueprint"></div><div class="bs-scaffold">${SCAFFOLD}</div>
+    <div class="bs-builder"><div class="bs-hammer">${HAMMER}</div>${ownerSVG(BUILDER_LOOK, 'reach')}</div>
+    ${NAIL_SPOTS.map(([x, y], i) => `<button class="bs-nail" data-nail="${i}" style="left:${x}px;top:${y}px" aria-label="Nail ${i + 1}">${NAIL}</button>`).join('')}
+    <div class="bs-fx"></div>`;
+  sec.appendChild(site);
+  const fx = site.querySelector('.bs-fx');
+  const builder = site.querySelector('.bs-builder');
+  every(2200, () => { builder.classList.remove('bang'); void builder.offsetWidth; builder.classList.add('bang'); });
+  site.addEventListener('click', (e) => {
+    const nail = e.target.closest('.bs-nail');
+    if (!nail || nail.classList.contains('in')) return;
+    const x = parseFloat(nail.style.left), y = parseFloat(nail.style.top);
+    const hit = document.createElement('div');
+    hit.className = 'bs-hit';
+    hit.style.left = `${x}px`; hit.style.top = `${y}px`;
+    hit.innerHTML = HAMMER;
+    fx.appendChild(hit);
+    setTimeout(() => hit.remove(), 450);
+    burst(fx, x + 30, y + 10, '<b>BANG!</b>', 'bang', 1);
+    if (nail.classList.contains('half')) {
+      nail.classList.remove('half');
+      nail.classList.add('in');
+      buildNails.done++;
+      const bar = $('#build-bar');
+      if (bar) bar.style.width = `${Math.round((buildNails.done / NAILS) * 100)}%`;
+      if (buildNails.done >= NAILS) later(500, () => finishConstruction(r, site, room));
+    } else nail.classList.add('half');
+  });
+}
+
+function finishConstruction(r, site, room) {
+  site.classList.add('done');
+  burst(site.querySelector('.bs-fx'), 500, 300, '<b></b>', 'dust', 9);
+  later(1300, () => {
+    site.remove();
+    S.home.building = null;
+    save(S);
+    confetti(90);
+    const cap = capacity(S);
+    const msg = `The ${r.name.toLowerCase()} is ready! Your house now fits ${cap} cats.`;
+    toast(`${h(msg)}`, 'good');
+    notify(S, msg, 'info');
+    renderHomePanel();
+    updateChrome();
+    actors.forEach((a, i) => later(400 + i * 500, () => { if (Date.now() > a.busyUntil && !a.cat.sick) a.investigate(at(room, 260 + i * 160)); }));
+  });
+}
+
 // The look editor: tabs of picture choices and colour swatches, with a live preview.
 const LOOK_TABS = [
   ['hair', 'Hair', [['hair', 'Style', 'head'], ['hairColor', 'Colour']]],

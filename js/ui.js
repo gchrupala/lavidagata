@@ -70,3 +70,21 @@ export function burst(parent, x, y, html, cls = 'heart', n = 1) {
 }
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Confetti falling over the whole screen, for birthdays and finished rooms.
+export function confetti(n = 120) {
+  const layer = document.createElement('div');
+  layer.className = 'confetti';
+  layer.setAttribute('aria-hidden', 'true');
+  const cols = ['#e8577a', '#f2a541', '#f6d55c', '#5aae7a', '#4f8fd6', '#9a6ad0', '#2fb3a5', '#ffffff'];
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const count = calm ? Math.round(n / 3) : n;
+  let html = '';
+  for (let i = 0; i < count; i++) {
+    const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+    html += `<i class="cf s${i % 4}" style="left:${r(0, 100)}%;background:${cols[i % cols.length]};--d:${r(2.4, 4.4)}s;--dl:${r(0, 1.4)}s;--sx:${r(-90, 90)}px;--r:${r(-540, 540)}deg;--w:${r(6, 11)}px"></i>`;
+  }
+  layer.innerHTML = html;
+  (document.getElementById('app') || document.body).appendChild(layer);
+  setTimeout(() => layer.remove(), 6200);
+}

@@ -10,7 +10,8 @@ export const RULES = {
   missionsPerWeek: 3,
   shelterSize: 14,
   restockEvery: 2, // a new cat arrives at the asylum every few days
-  maxCats: 4,
+  baseCats: 2, // cats the house fits before any new rooms are built
+  maxCats: 6, // with every extra room built
   trainingPerDay: 4, // training sessions per cat per day
   emergencyBill: 120, // the vet's bill when a very sick cat collapses
   litterUses: 4, // visits before the litter box needs cleaning
@@ -21,6 +22,15 @@ export const RULES = {
 export const CLOCK = { start: 7 * 60, bedtime: 22 * 60, end: 23 * 60 + 59 };
 
 // Food and water are given three times a day, once at each meal time.
+// Rooms you can add to the house. Each one makes space for one more cat.
+// They are built between the bathroom and the garden, in the order you build them.
+export const HOUSE_ROOMS = [
+  { id: 'playroom', name: 'Playroom', price: 350, note: 'A climbing wall, a ball pit, a cat wheel and a dangling toy mouse' },
+  { id: 'sunroom', name: 'Sunroom', price: 500, note: 'Glass walls, a sunny daybed, a bird feeder and a lemon tree' },
+  { id: 'attic', name: 'Attic loft', price: 650, note: 'A high wooden beam with a rope ladder, an old trunk, boxes and cushions' },
+  { id: 'library', name: 'Library', price: 800, note: 'Tall bookshelves, a crackling fireplace, an armchair and a globe' },
+];
+
 export const MEALS = [
   { name: 'Breakfast', from: 7 * 60, to: 11 * 60 },
   { name: 'Lunch', from: 12 * 60, to: 16 * 60 },

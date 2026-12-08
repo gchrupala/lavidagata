@@ -530,7 +530,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .house { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .house::-webkit-scrollbar { display: none; }
 .house-sizer { position: relative; }
-.track { position: absolute; left: 0; top: 0; width: 5000px; height: 450px; transform-origin: 0 0; }
+.track { position: absolute; left: 0; top: 0; width: 5000px; height: 450px; transform-origin: 0 0; } /* width set from the number of rooms */
 .house-hint { margin: 6px 16px 0; font-size: .85rem; color: var(--muted); }
 
 .rm { position: absolute; top: 0; width: 1000px; height: 450px; overflow: hidden; }
@@ -1381,6 +1381,156 @@ button.chip.warn:hover { background: #fbd6d4; }
 .swatch.custom span { width: 16px; height: 16px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 900; font-size: 14px; line-height: 1; color: #6b5a4a; }
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 .look-actions { flex-wrap: wrap; gap: 8px; }
+
+/* ---- extra rooms you can build ----------------------------------------------- */
+/* playroom: sunny yellow with confetti dots, soft foam tiles */
+.rm-playroom .rm-wall { background: radial-gradient(circle, rgba(232,87,122,.22) 5px, transparent 6px) 0 0 / 70px 60px, radial-gradient(circle, rgba(79,143,214,.22) 4px, transparent 5px) 35px 30px / 70px 60px, linear-gradient(#fff3c4, #fde7a6); }
+.rm-playroom .rm-floor { background: conic-gradient(#f7c6d4 25%, #c9e4f7 0 50%, #f7c6d4 0 75%, #c9e4f7 0) 0 0 / 80px 80px; }
+.d-bunting { left: 0; top: 14px; width: 1000px; z-index: 2; }
+.o-climb { left: 40px; bottom: 22px; width: 200px; z-index: 3; }
+.o-pit { left: 300px; bottom: 22px; width: 280px; z-index: 6; }
+.o-pit.splash .pb { animation: pitBall .7s ease-out 2 alternate; transform-box: fill-box; }
+@keyframes pitBall { to { transform: translateY(-34px); } }
+.o-wheel { left: 620px; bottom: 22px; width: 190px; z-index: 4; }
+.o-wheel.spin .wheel-spokes { animation: wheelSpin .8s linear infinite; }
+@keyframes wheelSpin { to { transform: rotate(-360deg); } }
+.o-dangle { left: 850px; top: 0; width: 95px; z-index: 6; transform-origin: 50% 0; }
+.o-dangle.swing { animation: dangleSwing .65s ease-in-out 4 alternate; }
+@keyframes dangleSwing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+.actor.on-climb { bottom: 282px; z-index: 4; transition-duration: .45s !important; }
+.actor.in-pit { bottom: 52px; z-index: 5; transition-duration: .3s !important; }
+.actor.in-wheel { bottom: 52px; z-index: 5; }
+.actor.in-wheel .actor-cat { animation: wheelRun .25s ease-in-out infinite alternate; }
+@keyframes wheelRun { to { transform: translateY(-4px); } }
+
+/* sunroom: glass walls, terracotta tiles, sunbeams */
+.rm-sunroom .rm-wall { background: linear-gradient(#9fd3f0, #e3f4fb 75%, #d8eccf); }
+.rm-sunroom .rm-wall::before { background: linear-gradient(#f6f2ea, #ddd5c6); }
+.sun-glass { position: absolute; inset: 12px 0 16px; background:
+  repeating-linear-gradient(90deg, transparent 0 116px, #f4f1ea 116px 126px),
+  linear-gradient(transparent 46%, #f4f1ea 46% calc(46% + 8px), transparent 0),
+  radial-gradient(ellipse 140px 60px at 20% 92%, #8cc66a 60%, transparent 62%), radial-gradient(ellipse 200px 70px at 70% 96%, #79b85a 60%, transparent 62%); }
+.rm-sunroom .rm-floor { background: linear-gradient(90deg, rgba(120,60,30,.18) 2px, transparent 2px) 0 0 / 80px 40px, linear-gradient(rgba(120,60,30,.18) 2px, transparent 2px) 0 0 / 80px 40px, linear-gradient(#e2a07a, #c97e58); }
+.sunbeams { position: absolute; inset: 0; z-index: 8; pointer-events: none; background: repeating-linear-gradient(115deg, rgba(255,246,200,0) 0 70px, rgba(255,246,200,.28) 70px 130px, rgba(255,246,200,0) 130px 230px); mix-blend-mode: screen; }
+.o-fern { left: 30px; bottom: 22px; width: 170px; z-index: 6; }
+.o-daybed { left: 250px; bottom: 22px; width: 300px; z-index: 4; }
+.o-feeder { left: 590px; top: 30px; width: 120px; z-index: 3; }
+.o-feeder .bird { animation: birdHop 2.6s ease-in-out infinite; transform-box: fill-box; }
+.o-feeder .b2 { animation-delay: -1.3s; }
+.o-feeder.flutter .bird { animation: birdAway 2.4s ease-in forwards; }
+.o-lemon { left: 800px; bottom: 22px; width: 160px; z-index: 6; }
+.o-lemon.drop .l-drop { animation: lemonDrop 1.1s cubic-bezier(.5,0,.8,.4) forwards; transform-box: fill-box; }
+@keyframes lemonDrop { 70% { transform: translate(-30px, 170px); } 85% { transform: translate(-38px, 150px) rotate(40deg); } to { transform: translate(-44px, 170px) rotate(90deg); } }
+.actor.on-daybed { bottom: 96px; z-index: 5; transition-duration: .35s !important; }
+
+/* attic: wooden planks under a sloping roof */
+.rm-attic .rm-wall { background: repeating-linear-gradient(90deg, #d9b98a 0 58px, #caa676 58px 60px), #d9b98a; }
+.rm-attic .rm-wall::before, .rm-attic .rm-wall::after { display: none; }
+.rm-attic .rm-floor { background: repeating-linear-gradient(90deg, #a87a4a 0 118px, #8e6238 118px 121px); box-shadow: inset 0 6px 8px rgba(60,30,10,.25); }
+.attic-roof { position: absolute; inset: 0 0 auto; height: 280px; z-index: 1; pointer-events: none;
+  background: linear-gradient(135deg, #6e4a2c 0 22%, transparent 22.2%), linear-gradient(225deg, #6e4a2c 0 22%, transparent 22.2%); }
+.attic-roof::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 21.5%, #8b5a2b 21.6% 23%, transparent 23.1%), linear-gradient(225deg, transparent 21.5%, #8b5a2b 21.6% 23%, transparent 23.1%); }
+.d-roundwin { left: 432px; top: 26px; width: 136px; z-index: 2; }
+.o-beam { left: 200px; bottom: 250px; width: 560px; z-index: 3; }
+.o-ladder { left: 200px; bottom: 22px; width: 70px; z-index: 3; }
+.o-trunk { left: 330px; bottom: 22px; width: 190px; z-index: 6; }
+.o-trunk .trunk-lid { transform-box: fill-box; transform-origin: 0 100%; transition: transform .5s; }
+.o-trunk.open .trunk-lid { transform: rotate(-24deg) translate(-6px, -10px); }
+.o-boxes { left: 600px; bottom: 22px; width: 230px; z-index: 6; }
+.o-cushions { left: 840px; bottom: 22px; width: 150px; z-index: 4; }
+.actor.on-beam { bottom: 290px; z-index: 4; transition-duration: .5s !important; }
+.actor.in-trunk { bottom: 64px; z-index: 5; transition-duration: .3s !important; }
+.actor.on-cushions { bottom: 58px; z-index: 5; transition-duration: .3s !important; }
+
+/* library: deep green walls, wood panelling, herringbone floor */
+.rm-library .rm-wall { background: radial-gradient(circle, rgba(255,255,255,.07) 2px, transparent 3px) 0 0 / 30px 30px, linear-gradient(#3f6b52, #2f5640); }
+.rm-library .rm-band { top: 190px; height: 90px; background: repeating-linear-gradient(90deg, #8e5a34 0 96px, #7a4a28 96px 100px); box-shadow: inset 0 4px 0 #a06a40; }
+.rm-library .rm-floor { background: repeating-linear-gradient(45deg, #b07a4a 0 20px, #9a6538 20px 40px), #a87a4a; background-size: 56px 56px; }
+.rug-library { left: 300px; width: 380px; height: 60px; bottom: 6px; border-radius: 50%; background: radial-gradient(ellipse, #c0504d 40%, #93372f 41% 48%, #e5c46a 49% 52%, #93372f 53%); }
+.o-bookshelf { left: 30px; bottom: 22px; width: 240px; z-index: 4; }
+.o-bookshelf.drop .book-drop { animation: bookDrop 1s cubic-bezier(.5,0,.8,.4) forwards; transform-box: fill-box; }
+@keyframes bookDrop { 75% { transform: translate(40px, 200px) rotate(80deg); } to { transform: translate(46px, 196px) rotate(90deg); } }
+.o-fireplace { left: 320px; bottom: 22px; width: 280px; z-index: 3; }
+.o-fireplace .flames path { transform-box: fill-box; transform-origin: 50% 100%; animation: flame .5s ease-in-out infinite alternate; }
+.o-fireplace .fl2 { animation-delay: -.2s; animation-duration: .6s; } .o-fireplace .fl3 { animation-delay: -.35s; }
+.o-fireplace .glow { animation: glow 1.4s ease-in-out infinite alternate; }
+@keyframes flame { from { transform: scale(1, 1); } to { transform: scale(.88, 1.12) skewX(4deg); } }
+@keyframes glow { to { opacity: .55; } }
+.o-armchair { left: 640px; bottom: 22px; width: 220px; z-index: 6; }
+.o-globe { left: 880px; bottom: 22px; width: 100px; z-index: 6; }
+.o-globe .globe-land { animation: none; }
+.o-globe.spin .globe-land { animation: globeSpin 1s linear 3; }
+@keyframes globeSpin { to { transform: translateX(-80px); } }
+.actor.on-bookshelf { bottom: 318px; z-index: 5; transition-duration: .5s !important; }
+.actor.in-armchair { bottom: 104px; z-index: 7; transition-duration: .35s !important; }
+
+/* ---- building a room ------------------------------------------------------- */
+.build-site { position: absolute; inset: 0; z-index: 20; }
+.bs-blueprint { position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.18) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgba(255,255,255,.18) 1px, transparent 1px) 0 0 / 40px 40px, rgba(40,90,160,.78); transition: opacity 1s; }
+.bs-scaffold { position: absolute; inset: 0; transition: transform 1s ease-in, opacity 1s; }
+.bs-scaffold svg { width: 100%; height: 100%; display: block; }
+.bs-builder { position: absolute; left: 470px; bottom: 22px; width: 96px; }
+.bs-builder svg { width: 100%; display: block; overflow: visible; }
+.bs-hammer { position: absolute; right: -26px; top: 62px; width: 40px; transform-origin: 20% 80%; }
+.bs-builder.bang .bs-hammer { animation: hammerSwing .35s ease-in 2; }
+@keyframes hammerSwing { 50% { transform: rotate(-50deg); } }
+.bs-nail { position: absolute; width: 72px; height: 96px; margin: -20px 0 0 -26px; padding: 12px 22px; border: 0; background: radial-gradient(circle, rgba(255,230,120,.55), transparent 65%); cursor: pointer; animation: nailPulse 1.2s ease-in-out infinite; }
+.bs-nail svg { width: 100%; height: 100%; display: block; transition: transform .15s; transform-origin: 50% 100%; }
+.bs-nail.half svg { transform: translateY(18px) scaleY(.7); }
+.bs-nail.in { pointer-events: none; animation: none; background: none; }
+.bs-nail.in svg { transform: translateY(34px) scaleY(.35); }
+@keyframes nailPulse { 50% { filter: drop-shadow(0 0 6px #ffe27a); } }
+.bs-fx { position: absolute; inset: 0; pointer-events: none; }
+.bs-hit { position: absolute; width: 56px; margin: -46px 0 0 6px; transform-origin: 20% 90%; animation: hit .4s ease-in forwards; }
+.bs-hit svg { width: 100%; display: block; }
+@keyframes hit { from { transform: rotate(-60deg); } 60% { transform: rotate(10deg); } to { transform: rotate(0); opacity: 0; } }
+.fx.bang b { font: 900 28px/1 system-ui, sans-serif; color: #f2c94c; -webkit-text-stroke: 1.5px #7a4a14; white-space: nowrap; }
+.fx.dust { animation-name: fxDust; animation-duration: 1.3s; }
+.fx.dust b { width: 110px; height: 70px; border-radius: 50%; background: radial-gradient(#efe7da, rgba(239,231,218,0) 70%); }
+@keyframes fxDust { from { opacity: .95; transform: translate(-50%, 0) scale(.4); } to { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px) * 4), -30px) scale(2.4); } }
+.build-site.done .bs-scaffold { transform: translateY(460px); opacity: 0; }
+.build-site.done .bs-blueprint, .build-site.done .bs-builder, .build-site.done .bs-nail { opacity: 0; transition: opacity .8s; }
+.build-alert .bar { display: block; margin-top: 6px; }
+.linklike { border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: var(--accent); text-decoration: underline; cursor: pointer; }
+
+/* the build menu */
+.build-modal { width: min(760px, 100%); }
+.blueprints { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+.blueprint { display: grid; gap: 8px; align-content: start; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: #fff; }
+.blueprint.built { opacity: .65; }
+.bp-room { position: relative; width: 100%; aspect-ratio: 1000 / 450; overflow: hidden; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+.bp-inner { position: absolute; left: 0; top: 0; width: 1000px; height: 450px; transform-origin: 0 0; transform: scale(.23); pointer-events: none; }
+.bp-inner .rm { left: 0 !important; }
+.bp-text h3 { margin: 0 0 2px; font-size: 1rem; }
+.bp-text p { margin: 0; }
+.bp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tag { font-size: .78rem; font-weight: 800; color: #2f8a4c; background: #e3f4e8; border-radius: 999px; padding: 3px 10px; }
+
+/* ---- confetti and birthdays --------------------------------------------------- */
+.confetti { position: absolute; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
+.confetti .cf { position: absolute; top: -20px; width: var(--w, 8px); height: calc(var(--w, 8px) * 1.6); border-radius: 2px; opacity: .95; animation: cfFall var(--d, 3s) linear var(--dl, 0s) forwards; }
+.confetti .cf.s1 { border-radius: 50%; height: var(--w, 8px); }
+.confetti .cf.s2 { height: calc(var(--w, 8px) * .5); width: calc(var(--w, 8px) * 2); }
+.confetti .cf.s3 { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+@keyframes cfFall {
+  0% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(var(--sx), 28vh) rotate(calc(var(--r) * .3)); }
+  50% { transform: translate(calc(var(--sx) * -.4), 55vh) rotate(calc(var(--r) * .6)); }
+  100% { transform: translate(var(--sx), 110vh) rotate(var(--r)); }
+}
+.bday { text-align: center; }
+.bday h2 { margin: 6px 0 4px; }
+.bday-cats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.bday-cat { display: grid; justify-items: center; }
+.bday-cat small { color: var(--muted); }
+.bday-pic { position: relative; width: 120px; animation: bdayBounce .8s ease-in-out infinite alternate; }
+.bday-pic .catsvg { width: 100%; display: block; }
+.bday-hat { position: absolute; left: 50%; top: -12%; width: 30%; transform: translateX(-50%) rotate(-10deg); z-index: 1; }
+.bday-hat svg { width: 100%; display: block; }
+@keyframes bdayBounce { to { transform: translateY(-6px); } }
+.bday-cake { width: 150px; margin: -8px auto 0; }
+.bday-cake svg { width: 100%; display: block; }
+.bday-cake .candle-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame .45s ease-in-out infinite alternate; }
 
 /* ---- small screens -------------------------------------------------------- */
 @media (max-width: 760px) {

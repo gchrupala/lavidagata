@@ -1,5 +1,5 @@
 // Game state: creation, persistence and the daily simulation.
-import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT } from './data.js';
+import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
 import { generateShelter, generateCat } from './cats.js';
 import { todayStr, clamp, chance, pick, shuffle, randInt } from './util.js';
 
@@ -51,9 +51,10 @@ export function newState() {
     owner: { ...OWNER_DEFAULT },
     pantry: { foods: {}, treats: 0, catnip: 0 },
     owned: { brush: false, harness: false },
-    home: { bed: null, toys: [], furniture: [], foodBowl: 0, waterBowl: 0, vaseBroken: false, messes: [], litter: 0, paperRoll: false },
+    home: { bed: null, toys: [], furniture: [], foodBowl: 0, waterBowl: 0, vaseBroken: false, messes: [], litter: 0, paperRoll: false, rooms: [], building: null },
     week: { number: 1, missions: [], progress: {} },
     notifications: [],
+    birthdays: [], // cats whose birthday has not been celebrated on screen yet
     unread: 0,
   };
 }
@@ -93,8 +94,21 @@ function migrate(s) {
     s.home.paperRoll = false;
     s.version = 3;
   }
+  if (!s.home.rooms) {
+    // The house got a cat limit that grows with new rooms. Players who already
+    // have more cats than the basic house fits get those rooms for free.
+    const extra = Math.max(0, s.cats.length - RULES.baseCats);
+    s.home.rooms = HOUSE_ROOMS.slice(0, extra).map((r) => r.id);
+    s.home.building = null;
+    if (extra) notify(s, `Your house grew to fit all your cats: you now have a ${HOUSE_ROOMS.slice(0, extra).map((r) => r.name.toLowerCase()).join(' and a ')}.`, 'info');
+  }
+  s.birthdays = s.birthdays || [];
   return s;
 }
+
+// How many cats the house fits: the basic house plus one cat per extra room.
+// A room still being built does not count yet.
+export const capacity = (s) => Math.min(RULES.maxCats, RULES.baseCats + s.home.rooms.filter((r) => r !== s.home.building).length);
 
 export function load() {
   try {
@@ -224,6 +238,7 @@ export function advanceDay(s) {
       const t = `Happy birthday! ${cat.name} is now ${cat.ageYears} year${cat.ageYears === 1 ? '' : 's'} old.`;
       msgs.push(t);
       notify(s, t, 'birthday');
+      s.birthdays.push({ id: cat.id, age: cat.ageYears });
     }
     if (cat.bandage) cat.bandage--;
     if (caring) msgs.push(...catNight(s, cat));

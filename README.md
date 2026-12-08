@@ -23,7 +23,7 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 
 - **Intro:** a misty white screen unravels to reveal the cat asylum.
 - **Cat asylum:** walk past 14 caged cats of 14 breeds and many coats. Some hiss, some purr. Click a cat to zoom in and see bubbles with its age (0–12), name (or unnamed), race and personality. New cats arrive every two days.
-- **More cats:** after day one the asylum is on the map. You can keep up to 4 cats. Each cat has its own needs, tricks, health and vet visits. Pick a cat with the tabs under the house or by tapping it; cats also greet each other (a sniff, a head bump or the odd hiss).
+- **More cats:** after day one the asylum is on the map. The house fits 2 cats at first; build more rooms to keep up to 6. Each cat has its own needs, tricks, health and vet visits. Pick a cat with the tabs under the house or by tapping it; cats also greet each other (a sniff, a head bump or the odd hiss).
 - **Money:** €1,000 on day one plus €200 a day from your job, shown in the top-right corner. Cats cost under €900, and younger ones cost more.
 - **Map:** your house, the vet, the supermarket and (after day one) the cat asylum and the lake. Each trip takes 20 game minutes.
 - **Day one, in order:** buy a cat → vet → take the cat home → supermarket (food, bed and toy are required) → home to put your stuff down.
@@ -31,6 +31,7 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 - **Sickness:** cats can catch a cold, an upset tummy, an ear infection, fleas, a sore paw or itchy eyes, or react to food they are allergic to. A sick cat shows it: it sneezes, throws up (and you clean the mess), shakes its head, scratches, limps or rubs its eyes, moves slowly, has a sick face and won't play, learn or go out. It gets worse every night.
 - **Taking a sick cat to the vet:** possible at any time (the cat travels in its carrier), from the alert under the house, the cat's menu, the objective bar or the morning message. At the vet you find the illness with the right tool, then give the treatment yourself (tap to give syrup, pills or drops, put on a bandage, or scrub out the fleas). Most illnesses come with medicine to give at home once a day for 2 days, in a small timing game. Missing a dose can bring the illness back. If a cat gets very weak, there is an emergency vet visit (up to €120).
 - **Home:** a house with a living room, kitchen, bedroom, bathroom (bathtub, sink, toilet paper the cats unroll, litter box, washing machine) and a garden (tree with birds, bird bath, flower bed, sunny patio, hammock, gate). Walk through it by swiping, scrolling or using the room tabs. The cats roam and act on their own, depending on personality: shy cats hide and need trust before they play; brave or curious cats explore and knock the vase off the shelf.
+- **Upgrading the house:** use *Build a new room* (under the house, in the Bag, or when you try to adopt with a full house). Pick a blueprint: playroom (€350: climbing wall, ball pit, cat wheel, dangling mouse), sunroom (€500: daybed, bird feeder, lemon tree, fern), attic loft (€650: high beam, rope ladder, trunk, boxes, cushions) or library (€800: bookshelves, fireplace, armchair, globe). Each room makes space for one more cat. The new room appears between the bathroom and the garden as a building site: help the builder by tapping each nail twice. When it is done the scaffold comes down, confetti falls, and the cats go to explore it. Saves that already had more than 2 cats get the rooms they need for free.
 - **Objects:** tap things in the house (sofa, window, plant, shelf, toys, cupboard, bowls, table, fridge, beds, box, wardrobe, bathroom and garden things, and any furniture you bought) to let the selected cat use them, or to do a care task such as filling the bowls.
 - **Actions you see happen:** food and water are poured into the bowls and the cat walks over to eat; treats are tossed; catnip gives zoomies; tidying shows a broom; walks show the cat on a leash outside with a small event (a butterfly, a bird, flowers).
 - **Mini-games:**
@@ -45,12 +46,12 @@ Service workers (offline mode and install) need `https://` or `localhost`, so op
 - **Losing trust:** tapping, petting or training a cat too often annoys it (an angry mark appears); keep going and it hisses, hides and trusts you less. Waking a sleeping cat, serving food it is allergic to, ignoring meals, and frightening it at the lake also cost trust.
 - **Running away:** now and then a cat jumps over the garden gate and runs off to the lake. Shy, brave and aggressive cats do it most; trust makes it rarer. Tap the cat on its way to the gate to stop it. At the lake you find it fishing, chasing ducks or frogs, or sitting on the dock: hold **Sneak** while it is busy and freeze when it looks up, call it, or shake the treat bag. A cat left at the lake comes home hungry and upset the next morning.
 - **Your look:** the owner is a girl by default. Tap the face next to your money (or use the Bag) to open the look editor: 16 hairstyles, 8 tops with 8 patterns and prints, 8 bottoms (skirts, tutu, trousers, flares, leggings, shorts, dungarees), 6 kinds of shoes, glasses, faces, hats and hair things, colour swatches for every part plus a picker for any colour, and a *Surprise me* button. Hair always stays behind the body.
-- **Time:** a new game day starts on each real calendar day. The **Sleep** button also starts the next day, so you can test without waiting. Cats age one year every 30 days and sometimes get sick.
+- **Time:** a new game day starts on each real calendar day. The **Sleep** button also starts the next day, so you can test without waiting. Cats age one year every 30 days and sometimes get sick. On a cat's birthday, confetti falls and a birthday card with a cake and a party hat appears.
 - **Weekly missions:** a new list every week. Week 1 is always: teach three tricks, walk outside, play three times in a day. Other weeks pick 3 missions from a pool.
 
 ### Prototype assumptions (not in the design document)
 
-- Up to 4 cats per game. "New game" is in the Bag.
+- 2 cats in the starting house, up to 6 with all four extra rooms. "New game" is in the Bag.
 - Check-ups and treatment are free; only the emergency visit costs money. Each completed mission pays €50.
 - Feeding food or treats that contain one of the cat's allergens lowers its health and trust and can make it sick. The cat then refuses that food.
 - Extras in the shop: treats (help with training), catnip, a collar, a grooming brush, and a harness and leash (needed for walks).
@@ -65,13 +66,13 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | File | Purpose |
 | --- | --- |
 | `index.html`, `styles.css` | App shell and styles |
-| `js/main.js` | Scenes (asylum, map, vet, shop, house, lake), day clock, clickable objects, cat behaviour, annoyance and escapes, player actions, look editor |
+| `js/main.js` | Scenes (asylum, map, vet, shop, house, lake), house layout and room building, day clock, clickable objects, cat behaviour, annoyance and escapes, player actions, birthdays, look editor |
 | `js/minigames.js` | Mini-games: trick training, play, petting and brushing, medicine, vet tools and treatment |
-| `js/ui.js` | Shared UI helpers: modals, toasts, scene timers, floating effects |
+| `js/ui.js` | Shared UI helpers: modals, toasts, scene timers, floating effects, confetti |
 | `js/state.js` | Save/load (with migration of old saves), day clock and meal times, daily simulation, sickness, escapes, missions |
 | `js/cats.js` | Cat generation and procedural SVG drawing: sitting (with moods, including sick), walking (side view) and curled up asleep, with collars and bandages |
-| `js/art.js` | Icons, furniture, decorations, shop items, vet tools, hand signals, people, the customisable owner, buildings, bathroom, garden and lake scenery (SVG with gradients) |
-| `js/data.js` | Rules, breeds, coats, personalities, illnesses, vet tools, shop items, tricks, missions |
+| `js/art.js` | Icons, furniture, decorations, shop items, vet tools, hand signals, people, the customisable owner, buildings, bathroom, garden, extra rooms (playroom, sunroom, attic, library), scaffold, cake, lake scenery (SVG with gradients) |
+| `js/data.js` | Rules, breeds, coats, personalities, illnesses, vet tools, shop items, buildable rooms, tricks, missions |
 | `img/` | Painted backgrounds (generated with an image model): intro, cat asylum, vet clinic, supermarket banner |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA manifest, offline service worker, app icons |
 
