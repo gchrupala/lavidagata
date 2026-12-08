@@ -13,6 +13,43 @@ export const RULES = {
   maxCats: 4,
   trainingPerDay: 4, // training sessions per cat per day
   emergencyBill: 120, // the vet's bill when a very sick cat collapses
+  litterUses: 4, // visits before the litter box needs cleaning
+};
+
+// The day clock, in game minutes since midnight. While you play, one game
+// minute passes every real second, and actions take time too.
+export const CLOCK = { start: 7 * 60, bedtime: 22 * 60, end: 23 * 60 + 59 };
+
+// Food and water are given three times a day, once at each meal time.
+export const MEALS = [
+  { name: 'Breakfast', from: 7 * 60, to: 11 * 60 },
+  { name: 'Lunch', from: 12 * 60, to: 16 * 60 },
+  { name: 'Dinner', from: 17 * 60, to: 22 * 60 },
+];
+
+// Game minutes that an action takes.
+export const TIME_COST = { feed: 10, water: 5, play: 20, pet: 10, brush: 10, teach: 20, show: 5, treat: 2, catnip: 10, meds: 5, walk: 45, tidy: 10, clean: 10, litter: 10, travel: 20 };
+
+// Chance per day that a cat slips out to the lake, before trust lowers it.
+export const ESCAPE = { shy: 0.22, brave: 0.25, aggressive: 0.25, curious: 0.1, playful: 0.07, sweet: 0.04, lazy: 0.03 };
+
+// What a runaway cat is up to at the lake.
+export const LAKE_ACTIVITIES = {
+  fish: { text: 'is crouching at the water, hunting for fish', line: '*swipe!*' },
+  duck: { text: 'is stalking a duck along the shore', line: '*wiggle wiggle*' },
+  frog: { text: 'is chasing a frog in the reeds', line: 'ribbit?' },
+  dock: { text: 'is sitting at the end of the jetty, watching the fish', line: '*chatters*' },
+};
+
+// The player's look. The default is a girl; the Bag lets you change it.
+export const OWNER_DEFAULT = { hair: 'pony', hairColor: '#6b4226', skin: '#f2c9a4', top: '#e8708a', bottom: 'skirt', bottomColor: '#4a6fa5' };
+export const OWNER_OPTIONS = {
+  hair: [['pony', 'Ponytail'], ['long', 'Long'], ['bob', 'Bob'], ['buns', 'Buns'], ['curly', 'Curly'], ['short', 'Short']],
+  hairColor: ['#2b1d16', '#6b4226', '#a8642e', '#e2b25c', '#c94f2e', '#8a8fa8'],
+  skin: ['#fbe0c8', '#f2c9a4', '#d9a77c', '#b07a52', '#7a4e33'],
+  top: ['#e8708a', '#f2a541', '#5aae7a', '#4f8fd6', '#9a6ad0', '#f4f1ea'],
+  bottom: [['skirt', 'Skirt'], ['trousers', 'Trousers'], ['shorts', 'Shorts']],
+  bottomColor: ['#4a6fa5', '#2f3a4a', '#c0504d', '#6a8f5c', '#c9a35a'],
 };
 
 export const NAMES = [
@@ -167,6 +204,7 @@ export const SHOP_ITEMS = [
   { id: 'furn-tree',    kind: 'furniture', name: 'Cat tree',        price: 75, room: 'living room', note: 'For climbing' },
   { id: 'furn-tank',    kind: 'furniture', name: 'Fish tank',       price: 55, room: 'kitchen', note: 'Cat TV' },
   { id: 'furn-tunnel',  kind: 'furniture', name: 'Crinkle tunnel',  price: 18, room: 'bedroom', note: 'Zoom through it' },
+  { id: 'furn-swing',   kind: 'furniture', name: 'Garden hammock',  price: 40, room: 'garden', note: 'A sunny nap spot' },
   { id: 'treats',       kind: 'extra', name: 'Cat treats',        price: 8,  servings: 10, ingredients: ['grain'] },
   { id: 'catnip',       kind: 'extra', name: 'Catnip',            price: 6,  servings: 5 },
   { id: 'collar',       kind: 'extra', name: 'Collar with bell',  price: 12 },
@@ -198,6 +236,7 @@ export const MISSIONS = [
   { id: 'pet5',    text: 'Pet your cat 5 times',                    metric: 'pets',      target: 5 },
   { id: 'brush2',  text: 'Brush your cat twice',                    metric: 'brushes',   target: 2 },
   { id: 'feed5',   text: 'Feed your cat on 5 different days',       metric: 'fedDays',   target: 5 },
+  { id: 'meals3',  text: 'Give a cat all three meals in one day, twice', metric: 'fullDays', target: 2 },
   { id: 'treat3',  text: 'Give your cat 3 treats',                  metric: 'treats',    target: 3 },
   { id: 'walk3',   text: 'Go on 3 walks with your cat',             metric: 'walks',     target: 3 },
   { id: 'play10',  text: 'Play with your cat 10 times',             metric: 'plays',     target: 10 },

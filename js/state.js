@@ -1,12 +1,36 @@
 // Game state: creation, persistence and the daily simulation.
-import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES } from './data.js';
+import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT } from './data.js';
 import { generateShelter, generateCat } from './cats.js';
-import { todayStr, clamp, chance, pick, shuffle } from './util.js';
+import { todayStr, clamp, chance, pick, shuffle, randInt } from './util.js';
 
 const KEY = 'gameOfCat.save.v1';
-const VERSION = 2;
+const VERSION = 3;
 
-export const freshDaily = () => ({ played: 0, fed: false, watered: false, walked: false, lessons: 0, explored: [], medsGiven: false });
+// `meals` and `drinks` hold the meal times (indexes into MEALS) a cat was fed and given water.
+// `from` is the clock time the cat's day started (later for a cat adopted during the day).
+export const freshDaily = (from = CLOCK.start) => ({ played: 0, meals: [], drinks: [], walked: false, lessons: 0, explored: [], medsGiven: false, catnip: false, escapeAt: null, escaped: false, from });
+
+// ---- the clock and meal times ---------------------------------------------
+export const clockStr = (t) => `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+// The meal time open at clock time t, or -1 between meal times.
+export const mealAt = (t) => MEALS.findIndex((m) => t >= m.from && t < m.to);
+// The next meal time that opens after t, or -1 if there is none today.
+export const nextMeal = (t) => MEALS.findIndex((m) => m.from > t);
+// Meal times that count for this cat today (ones that ended before it arrived don't).
+export const mealsFor = (cat) => MEALS.map((m, i) => i).filter((i) => MEALS[i].to > (cat.daily.from ?? CLOCK.start));
+// Is food or water due for this cat right now?
+export function due(s, cat, kind) {
+  if (cat.away) return false;
+  const i = mealAt(s.clock);
+  const list = kind === 'food' ? cat.daily.meals : cat.daily.drinks;
+  return i >= 0 && mealsFor(cat).includes(i) && !list.includes(i);
+}
+
+// Chance that a cat runs off to the lake today.
+export function escapeChance(cat) {
+  const base = ESCAPE[cat.personality] ?? 0.05;
+  return clamp(base * (1.2 - (cat.trust / 100) * 0.8), 0.01, 0.4);
+}
 
 export function newState() {
   return {
@@ -23,9 +47,11 @@ export function newState() {
     cats: [],
     sel: null, // id of the selected cat
     bag: [], // bought items not yet put down at home
+    clock: CLOCK.start,
+    owner: { ...OWNER_DEFAULT },
     pantry: { foods: {}, treats: 0, catnip: 0 },
     owned: { brush: false, harness: false },
-    home: { bed: null, toys: [], furniture: [], foodBowl: 0, waterBowl: 0, vaseBroken: false, messes: [] },
+    home: { bed: null, toys: [], furniture: [], foodBowl: 0, waterBowl: 0, vaseBroken: false, messes: [], litter: 0, paperRoll: false },
     week: { number: 1, missions: [], progress: {} },
     notifications: [],
     unread: 0,
@@ -50,13 +76,30 @@ function migrate(s) {
     delete s.cat; delete s.daily; delete s.vetPaper;
     s.version = 2;
   }
+  if (s.version === 2) {
+    // Food and water became three meal times a day; the day got a clock.
+    for (const c of s.cats) {
+      const d = c.daily;
+      d.meals = d.fed ? [0] : [];
+      d.drinks = d.watered ? [0] : [];
+      delete d.fed; delete d.watered;
+      d.from = CLOCK.start;
+      c.away = null;
+      c.badFoods = [];
+    }
+    s.clock = CLOCK.start;
+    s.owner = { ...OWNER_DEFAULT };
+    s.home.litter = 0;
+    s.home.paperRoll = false;
+    s.version = 3;
+  }
   return s;
 }
 
 export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && (s.version === 1 || s.version === VERSION)) {
+    if (s && s.version >= 1 && s.version <= VERSION) {
       migrate(s);
       // Missions that were renamed or removed.
       for (const m of s.week.missions) if (m.id === 'pet10') m.id = 'pet5';
@@ -150,10 +193,20 @@ export function advanceDay(s) {
     for (const cat of s.cats) {
       const d = cat.daily;
       const missed = [];
-      if (!d.fed) { missed.push('food'); cat.health -= 12; cat.happiness -= 10; }
-      if (!d.watered) { missed.push('water'); cat.health -= 12; }
+      const slots = mealsFor(cat);
+      const food = slots.filter((i) => !d.meals.includes(i)).length;
+      const water = slots.filter((i) => !d.drinks.includes(i)).length;
+      if (food) { missed.push(`${food} meal${food === 1 ? '' : 's'}`); cat.health -= 4 * food; cat.happiness -= 3 * food; cat.trust -= 1; }
+      if (water) { missed.push(`water ${water} time${water === 1 ? '' : 's'}`); cat.health -= 4 * water; }
       if (d.played === 0) { missed.push('play time'); cat.happiness -= 15; cat.trust -= 4; }
       if (missed.length) msgs.push(`${cat.name} missed ${missed.join(', ')} yesterday.`);
+      if (cat.away) {
+        // A runaway cat that wasn't found comes home by itself in the night.
+        cat.away = null;
+        cat.health -= 8; cat.happiness -= 5; cat.trust -= 3;
+        const t = `${cat.name} came home in the night, wet, muddy and hungry.`;
+        msgs.push(t); notify(s, t, 'info');
+      }
     }
   }
 
@@ -179,7 +232,12 @@ export function advanceDay(s) {
     // Overnight the bowls are emptied.
     s.home.foodBowl = 0;
     s.home.waterBowl = 0;
+    if (s.home.litter >= RULES.litterUses) {
+      for (const cat of s.cats) cat.happiness = clamp(cat.happiness - 4, 0, 100);
+      msgs.push('The litter box is dirty. The cats are not happy about it.');
+    }
   }
+  s.clock = CLOCK.start;
 
   // New cats arrive at the asylum now and then.
   if (s.day - (s.lastRestock || 1) >= RULES.restockEvery && s.shelter.length < RULES.shelterSize) {
@@ -197,7 +255,11 @@ export function advanceDay(s) {
     notify(s, `Week ${weekNo}: new missions are available.`, 'mission');
   }
 
-  for (const cat of s.cats) cat.daily = freshDaily();
+  for (const cat of s.cats) {
+    cat.daily = freshDaily();
+    // Some cats will try to slip out to the lake at some point today.
+    if (s.phase === 'free' && s.day > (cat.adoptedDay || 1) + 1 && !cat.sick && chance(escapeChance(cat))) cat.daily.escapeAt = randInt(9 * 60, 19 * 60);
+  }
   return msgs;
 }
 
@@ -269,6 +331,12 @@ function catNight(s, cat) {
   return msgs;
 }
 
+// A runaway cat goes to the lake and gets busy there.
+export function runAway(s, cat) {
+  cat.daily.escaped = true;
+  cat.away = { place: 'lake', activity: pick(Object.keys(LAKE_ACTIVITIES)), since: s.clock };
+}
+
 export function adoptCat(s, cat, name) {
   s.money -= cat.price;
   const c = {
@@ -287,7 +355,9 @@ export function adoptCat(s, cat, name) {
     vetDone: false,
     nextVetDay: null,
     adoptedDay: s.day,
-    daily: freshDaily(),
+    away: null,
+    badFoods: [],
+    daily: freshDaily(s.phase === 'free' ? s.clock : CLOCK.start),
   };
   delete c.mood;
   s.cats.push(c);
