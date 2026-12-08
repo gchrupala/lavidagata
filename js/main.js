@@ -3,7 +3,7 @@ import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES,
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
-  BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, VET_POSTER, VET_CABINET,
+  BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND,
   FURNITURE, TOOLS, SIGNALS, BROOM, JUG, PUDDLE, TREAT, KIBBLE, CARRIER, CARRIER_BARS,
   ownerSVG, ANGER, BROKEN_HEART, CLOCK_ICON, SCOOP, BATHTUB, SINK, MIRROR, PAPER, PAPER_TRAIL, litterSVG, WASHER, TOWELS,
   FENCE, GATE, GARDEN_TREE, FLOWER_BED, BIRDBATH, PATIO, DOCK, REEDS, DUCK, FISH, FROG, LILY,
@@ -637,14 +637,13 @@ function renderVet() {
     : '';
   sceneEl.innerHTML = `
     <div class="vet-room">
-      <div class="vet-deco v-window" aria-hidden="true">${windowSVG('#8ec5d6', '#5f9fb3')}</div>
-      <div class="vet-deco v-poster" aria-hidden="true">${VET_POSTER}</div>
-      <div class="vet-deco v-cabinet" aria-hidden="true">${VET_CABINET}</div>
       <div class="vet-sign">${BUILDINGS.vet}<span>Vet clinic</span></div>
       ${picker}
-      <div class="vet-stage">
-        <div class="vet-person">${VET}</div>
-        <div class="exam"><div class="exam-cat" style="--s:${cat.size}">${catSVG(cat, cat.sick ? 'sick' : 'calm', 'v')}</div><div class="exam-table"></div></div>
+      <div class="vet-view">
+        <div class="vet-stage">
+          <div class="vet-person">${VET}</div>
+          <div class="exam-spot" style="--s:${cat.size}"><div class="exam-cat">${catSVG(cat, cat.sick ? 'sick' : 'calm', 'v')}</div></div>
+        </div>
       </div>
       <div class="card vet-panel" id="vet-panel"></div>
     </div>`;
@@ -796,7 +795,7 @@ function renderShop() {
   sceneEl.innerHTML = `
     <div class="shop">
       <div class="shop-main">
-        <h2 class="shop-title">${BUILDINGS.shop}<span>Supermarket</span></h2>
+        <h2 class="shop-title"><span class="shop-name">${BUILDINGS.shop}Supermarket</span></h2>
         <div class="mobile-only">${paperHTML()}</div>
         <nav class="aisles">${sections.map(([k, label]) => `<button data-aisle="${k}">${label}</button>`).join('')}</nav>
         ${sections.map(([k, label]) => `

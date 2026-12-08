@@ -202,12 +202,26 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 /* ---- intro mist ------------------------------------------------------------ */
 .mist {
   position: absolute; inset: 0; z-index: 80;
-  background: #fff;
-  display: flex; align-items: center; justify-content: center;
+  background: #f3edf0;
+  display: flex; align-items: flex-start; justify-content: center;
   cursor: pointer;
   transition: background 2.6s ease;
   overflow: hidden;
 }
+/* The title picture (img/intro.webp, portrait) is ::after. On wide screens ::before
+   fills the sides with the picture's edge colours. Both fade out as the mist unravels. */
+.mist::before, .mist::after {
+  content: ''; position: absolute; inset: 0;
+  background: url(img/intro.webp) center bottom / cover no-repeat;
+  transition: opacity 2.6s ease;
+}
+.mist::before { background: linear-gradient(#dbd1e4, #e4d7e0 20%, #f5e9e4 42%, #efdcd8 58%, #f6e9e5 72%, #e0d3dd 86%, #d8cde2); }
+@media (min-aspect-ratio: 3/4) {
+  .mist::after { left: 50%; width: min(100%, calc(100dvh * 768 / 1376)); transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+}
+.mist.unravel::before, .mist.unravel::after { opacity: 0; }
 .mist .fog {
   position: absolute; inset: -30%;
   background:
@@ -215,6 +229,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
     radial-gradient(closest-side, rgba(250,250,252,1), rgba(255,255,255,0)) 80% 30% / 70% 70% no-repeat,
     radial-gradient(closest-side, rgba(246,246,250,1), rgba(255,255,255,0)) 40% 80% / 80% 60% no-repeat;
   filter: blur(10px);
+  z-index: 1; opacity: .5;
   animation: drift 8s ease-in-out infinite alternate;
   transition: transform 3.4s ease-in, opacity 3.2s ease-in;
 }
@@ -222,10 +237,11 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .mist .f3 { animation-duration: 9s; }
 .mist .f4 { animation-duration: 13s; animation-direction: alternate-reverse; }
 @keyframes drift { to { translate: 4% -3%; } }
-.mist-title { position: relative; text-align: center; transition: opacity 1.2s; }
-.mist-title h1 { font-size: clamp(2rem, 7vw, 3.6rem); color: #b9aaa0; letter-spacing: .02em; font-weight: 800; }
-.mist-title p { color: #c9bcb2; animation: blinkText 2s infinite; }
-@keyframes blinkText { 50% { opacity: .4; } }
+.mist-title { position: relative; z-index: 2; margin-top: 15dvh; text-align: center; transition: opacity 1.2s;
+  text-shadow: 0 0 18px rgba(255,255,255,.9), 0 0 4px rgba(255,255,255,.8); }
+.mist-title h1 { font-size: clamp(2.4rem, 9vw, 4rem); color: #5e4a40; letter-spacing: .02em; font-weight: 800; }
+.mist-title p { color: #6f5e55; font-weight: 700; animation: blinkText 2s infinite; }
+@keyframes blinkText { 50% { opacity: .55; } }
 .mist.unravel { background: rgba(255,255,255,0); pointer-events: none; }
 .mist.unravel .mist-title { opacity: 0; }
 .mist.unravel .f1 { transform: translate(-70%, -20%) scale(1.4); opacity: 0; }
@@ -234,14 +250,13 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .mist.unravel .f4 { transform: translate(40%, 60%) scale(1.4); opacity: 0; }
 
 /* ---- asylum ------------------------------------------------------------------ */
+/* The shelter is one picture (img/asylum-room.webp, 16:9, floor from 70% of its height).
+   It covers the scene from the bottom, so the floor is always the bottom 30-40%;
+   the cages are pushed down to stand on it. */
 .asylum {
   padding: 8px 0 24px; min-height: 100%;
-  display: flex; flex-direction: column; justify-content: center;
-  background:
-    radial-gradient(ellipse at 50% 0, rgba(255,250,230,.8), transparent 60%),
-    radial-gradient(circle, rgba(170,140,190,.22) 3px, transparent 4px) 0 0 / 60px 60px,
-    radial-gradient(circle, rgba(170,140,190,.18) 2px, transparent 3px) 30px 30px / 60px 60px,
-    linear-gradient(#f3ebf5, #e8dcee);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  background: #efe6ef url(img/asylum-room.webp) center bottom / cover no-repeat;
 }
 .asylum-sign {
   margin: 4px auto 16px; width: max-content; position: relative;
@@ -250,14 +265,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
   box-shadow: var(--shadow), inset 0 2px 0 rgba(255,255,255,.25); text-shadow: 0 1px 0 rgba(0,0,0,.2);
 }
 .asylum-sign::before { content: '🐾'; margin-right: 8px; }
-.corridor-wrap {
-  position: relative; display: flex; align-items: center;
-  background:
-    linear-gradient(transparent 0 70%, rgba(70,40,20,.25) 70%, transparent 74%),
-    linear-gradient(90deg, transparent 0 58px, rgba(255,255,255,.3) 58px 60px) 0 100% / 60px 30% no-repeat repeat-x,
-    linear-gradient(transparent 0 70%, #dcc8ae 70%, #c9b291);
-  border-bottom: 6px solid #a88f6c;
-}
+.corridor-wrap { position: relative; display: flex; align-items: center; }
 .corridor {
   display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
   padding: 24px 56px 16px; scrollbar-width: none; flex: 1;
@@ -284,7 +292,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
     linear-gradient(#d9cdbd, #b8a993);
   border-radius: 14px 14px 8px 8px;
   border: 7px solid #8e949c;
-  box-shadow: inset 0 0 0 2px #c3c8ce, inset 0 -14px 0 #a8987f, inset 0 10px 18px rgba(60,40,20,.25), var(--shadow);
+  box-shadow: inset 0 0 0 2px #c3c8ce, inset 0 -14px 0 #a8987f, inset 0 10px 18px rgba(60,40,20,.25), 0 16px 14px -8px rgba(70,40,15,.4);
   display: flex; align-items: flex-end; justify-content: center;
   overflow: visible;
   transition: transform .2s;
@@ -311,6 +319,7 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 }
 .plate i { color: var(--muted); font-weight: 600; }
 .hint { text-align: center; color: var(--muted); margin: 12px 16px 0; }
+.asylum .hint { align-self: center; max-width: 560px; padding: 6px 14px; border-radius: 12px; background: rgba(255,250,244,.88); color: #6d5b50; }
 
 /* cat mood animation */
 .catsvg .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
@@ -415,29 +424,25 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 
 /* ---- vet ------------------------------------------------------------------- */
 .vet-room { position: relative; overflow: hidden; min-height: 100%; padding: 12px 16px 24px;
-  background:
-    radial-gradient(ellipse at 20% 10%, rgba(255,255,240,.7), transparent 45%),
-    linear-gradient(transparent 0 46%, rgba(255,255,255,.9) 46% 47%, transparent 47% 62%, rgba(40,70,100,.25) 62%, transparent 66%),
-    linear-gradient(90deg, rgba(255,255,255,.45) 2px, transparent 2px) 0 0 / 90px 100%,
-    linear-gradient(#edf4fa 0 62%, transparent 62%),
-    repeating-conic-gradient(#e2ebf2 0 25%, #c9d7e2 0 50%) 0 0 / 48px 48px; }
-.vet-deco { position: absolute; pointer-events: none; }
-.vet-deco svg { width: 100%; height: auto; display: block; overflow: visible; }
-.v-window { left: 7%; top: 70px; width: clamp(90px, 14vw, 140px); }
-.v-poster { right: 26%; top: 60px; width: clamp(60px, 8vw, 86px); }
-.v-cabinet { right: 5%; top: 90px; width: clamp(80px, 11vw, 120px); }
-@media (max-width: 760px) { .v-cabinet, .v-poster { display: none; } .v-window { left: 4%; top: 90px; } }
+  background: linear-gradient(#eef6f1, #f7f1e8 70%); }
 .vet-sign { display: flex; align-items: center; gap: 8px; font-weight: 800; }
 .vet-sign svg { width: 44px; }
-.vet-stage { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 12px; height: 240px; }
-.vet-person svg { width: 120px; }
-.exam { position: relative; display: flex; flex-direction: column; align-items: center; }
-.exam-cat { width: calc(150px * var(--s)); max-width: 190px; margin-bottom: -6px; position: relative; z-index: 1; transition: transform .3s; }
+/* The clinic is one illustration (img/vet-room.webp, 16:9). The vet and the cat are
+   placed on it in % of the picture, so they keep their spots at any size:
+   the floor in front of the window, and the top of the examination table. */
+.vet-view { max-width: min(820px, calc((100dvh - 420px) * 16 / 9)); min-width: min(100%, 420px); margin: 10px auto 0; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.vet-stage { position: relative; aspect-ratio: 16 / 9; background: url(img/vet-room.webp) center / 100% 100% no-repeat; }
+.vet-person { position: absolute; left: 34%; bottom: 7%; width: 19%; }
+.vet-person svg, .exam-cat svg { width: 100%; height: auto; display: block; }
+.exam-spot { position: absolute; left: 79%; bottom: 36%; width: calc(17% * var(--s, 1)); transform: translate(-50%, 7%); }
+.exam-cat { position: relative; transition: transform .3s; }
 .exam-cat.being-examined { animation: examined .5s ease-in-out infinite alternate; }
 @keyframes examined { to { transform: translateY(-4px) rotate(2deg); } }
-.exam-table { position: relative; width: 230px; height: 64px; border-radius: 10px 10px 4px 4px;
-  background: linear-gradient(90deg, #9fb0bf, #dbe4ec 30%, #b4c3d0 60%, #8fa1b1); border-top: 10px solid #f4f8fb; box-shadow: var(--shadow), inset 0 -6px 0 rgba(0,0,0,.08); }
-.exam-table::after { content: ''; position: absolute; left: 50%; top: 100%; width: 26px; height: 40px; transform: translateX(-50%); background: linear-gradient(90deg, #7d8c99, #c8d3dc, #7d8c99); }
+/* On a phone the picture is cropped to the vet and the table, at a readable size. */
+@media (max-width: 760px) {
+  .vet-view { margin: 8px -16px 0; border-radius: 0; }
+  .vet-stage { width: 150%; margin-left: -46%; }
+}
 .vet-panel { position: relative; max-width: 640px; margin: 16px auto 0; }
 .speech { background: #eef4fb; border-radius: 14px; padding: 10px 14px; }
 .speech.small { font-size: .9rem; }
@@ -463,9 +468,13 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 
 /* ---- shop -------------------------------------------------------------------- */
 .shop { display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 8px 16px 24px; align-items: start; min-height: 100%;
-  background: radial-gradient(ellipse at 30% 0, rgba(255,255,255,.8), transparent 50%), repeating-conic-gradient(#f7f1e4 0 25%, #efe6d3 0 50%) 0 0 / 56px 56px; }
-.shop-title { display: flex; align-items: center; gap: 10px; }
-.shop-title svg { width: 52px; }
+  background: linear-gradient(#eef6f1, #f7f1e8 360px); }
+/* img/shop.webp (16:9) cropped to a wide banner, with the name on a label at the bottom. */
+.shop-title { display: flex; align-items: flex-end; height: clamp(150px, 24vw, 230px); margin: 4px 0 14px; padding: 12px;
+  border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); background: #eef6f1 url(img/shop.webp) center 60% / cover no-repeat; }
+.shop-name { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 8px; border-radius: 12px;
+  background: rgba(255,255,255,.92); box-shadow: 0 2px 8px rgba(60,40,20,.15); }
+.shop-title svg { width: 36px; }
 .shop section { margin-bottom: 14px; }
 .shop h3 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .shelf-row {
@@ -1385,9 +1394,6 @@ button.chip.warn:hover { background: #fbd6d4; }
   .inspect-cat { width: 190px; }
   .bubble { min-width: 0; padding: 6px 10px; }
   .bubble b { font-size: .92rem; }
-  .vet-stage { height: 230px; }
-  .vet-person svg { width: 90px; }
-  .exam-table { width: 180px; }
   #hud { padding-left: 12px; padding-right: 12px; }
   #objective { margin: 0 8px 6px; }
 }
