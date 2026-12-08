@@ -101,6 +101,7 @@ export function load() {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && s.version >= 1 && s.version <= VERSION) {
       migrate(s);
+      s.owner = { ...OWNER_DEFAULT, ...(s.owner || {}) }; // looks saved before new options existed
       // Missions that were renamed or removed.
       for (const m of s.week.missions) if (m.id === 'pet10') m.id = 'pet5';
       s.week.missions = s.week.missions.filter((m) => missionDef(m.id));

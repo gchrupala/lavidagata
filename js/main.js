@@ -133,7 +133,7 @@ function updateChrome() {
   const cat = cur();
   $('#hud').hidden = false;
   updateClock();
-  $('#hud-owner').innerHTML = ownerSVG(S.owner);
+  $('#hud-owner').innerHTML = ownerSVG(S.owner, 'stand', 'head');
   const more = S.cats.length > 1 ? ` · +${S.cats.length - 1} more` : '';
   $('#hud-cat').innerHTML = cat
     ? `${h(cat.name)} · ${shortAge(cat)}${cat.sick ? ' · <span class="sick-tag">sick</span>' : ''}${cat.away ? ' · <span class="sick-tag">ran away</span>' : ''}${more}`
@@ -2614,32 +2614,75 @@ function showBag() {
 }
 
 // Change how you look: hair, skin and clothes. The default is a girl.
+// The look editor: tabs of picture choices and colour swatches, with a live preview.
+const LOOK_TABS = [
+  ['hair', 'Hair', [['hair', 'Style', 'head'], ['hairColor', 'Colour']]],
+  ['face', 'Face', [['skin', 'Skin'], ['face', 'Face', 'head'], ['glasses', 'Glasses', 'head']]],
+  ['top', 'Top', [['topStyle', 'Style', 'top'], ['pattern', 'Pattern', 'top'], ['top', 'Colour']]],
+  ['bottom', 'Bottom', [['bottom', 'Style', 'bottom'], ['bottomColor', 'Colour']]],
+  ['shoes', 'Shoes', [['shoes', 'Style', 'shoes'], ['shoeColor', 'Colour']]],
+  ['extras', 'Extras', [['hat', 'Hats and hair things', 'head'], ['accent', 'Accent colour (bows, hats, hair ties, prints)']]],
+];
+function randomLook() {
+  const O = OWNER_OPTIONS;
+  const one = (k) => { const v = pick(O[k]); return Array.isArray(v) ? v[0] : v; };
+  const look = Object.fromEntries(Object.keys(OWNER_DEFAULT).map((k) => [k, one(k)]));
+  if (chance(0.6)) look.glasses = 'none';
+  if (chance(0.45)) look.hat = 'none';
+  if (chance(0.4)) look.pattern = 'plain';
+  return look;
+}
 function showLook() {
   const look = { ...OWNER_DEFAULT, ...S.owner };
-  const swatches = (key, list) => `<div class="look-row"><span>${{ hairColor: 'Hair colour', skin: 'Skin', top: 'Top', bottomColor: 'Colour' }[key]}</span><div class="swatches">${list.map((c) => `<button class="swatch ${look[key] === c ? 'on' : ''}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div></div>`;
-  const options = (key, list, label) => `<div class="look-row"><span>${label}</span><div class="look-opts">${list.map(([v, l]) => `<button class="pick-chip ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+  let tab = 'hair';
+  const swatchRow = (key, label) => {
+    const list = OWNER_OPTIONS[key];
+    const custom = !list.includes(look[key]);
+    return `<div class="look-row"><span>${label}</span><div class="swatches">${list.map((c) => `<button class="swatch ${look[key] === c ? 'on' : ''}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="Colour ${c}"></button>`).join('')}
+      <label class="swatch custom ${custom ? 'on' : ''}" style="--c:${custom ? look[key] : '#fff'}" title="Pick any colour"><input type="color" data-color="${key}" value="${look[key]}" aria-label="${label}: any colour"><span>+</span></label></div></div>`;
+  };
+  const thumbRow = (key, label, view) => `<div class="look-row"><span>${label}</span><div class="look-thumbs">${OWNER_OPTIONS[key].map(([v, l]) => `
+      <button class="look-thumb ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${look[key] === v}"><span class="lt-pic">${ownerSVG({ ...look, [key]: v }, 'stand', view)}</span><small>${l}</small></button>`).join('')}</div></div>`;
+  const tabBody = () => {
+    const [, , rows] = LOOK_TABS.find(([k]) => k === tab);
+    const note = tab === 'bottom' && look.topStyle === 'dress' ? '<p class="small muted look-note">You are wearing a dress. Pick another top to show these.</p>' : '';
+    return note + rows.map(([key, label, view]) => (view ? thumbRow(key, label, view) : swatchRow(key, label))).join('');
+  };
   const m = modal(`
     <h2>Your look</h2>
     <div class="look">
       <div class="look-preview" id="look-preview">${ownerSVG(look, 'wave')}</div>
-      <div class="look-controls">
-        ${options('hair', OWNER_OPTIONS.hair, 'Hair')}
-        ${swatches('hairColor', OWNER_OPTIONS.hairColor)}
-        ${swatches('skin', OWNER_OPTIONS.skin)}
-        ${swatches('top', OWNER_OPTIONS.top)}
-        ${options('bottom', OWNER_OPTIONS.bottom, 'Bottom')}
-        ${swatches('bottomColor', OWNER_OPTIONS.bottomColor)}
+      <div class="look-side">
+        <div class="look-tabs" role="tablist">${LOOK_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="look-controls" id="look-controls">${tabBody()}</div>
       </div>
     </div>
-    <div class="row-between"><button class="btn ghost" id="look-reset">Default</button><span><button class="btn ghost" data-close>Cancel</button> <button class="btn primary" id="look-ok">Save</button></span></div>`, { cls: 'look-modal' });
-  const redraw = () => {
+    <div class="row-between look-actions"><span><button class="btn ghost" id="look-random">Surprise me</button> <button class="btn ghost" id="look-reset">Default</button></span><span><button class="btn ghost" data-close>Cancel</button> <button class="btn primary" id="look-ok">Save</button></span></div>`, { cls: 'look-modal' });
+  const controls = m.querySelector('#look-controls');
+  const redraw = (keepScroll = true) => {
+    const y = controls.scrollTop;
     m.querySelector('#look-preview').innerHTML = ownerSVG(look, 'wave');
-    m.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', look[b.dataset.k] === b.dataset.v));
+    controls.innerHTML = tabBody();
+    m.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    if (keepScroll) controls.scrollTop = y;
   };
   m.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]');
+    if (t) { tab = t.dataset.tab; redraw(false); return; }
     const b = e.target.closest('[data-k]');
     if (b) { look[b.dataset.k] = b.dataset.v; redraw(); }
   });
+  m.addEventListener('input', (e) => {
+    const k = e.target.dataset.color;
+    if (!k) return;
+    look[k] = e.target.value;
+    m.querySelector('#look-preview').innerHTML = ownerSVG(look, 'wave');
+    const lab = e.target.closest('.swatch');
+    lab.style.setProperty('--c', e.target.value);
+    lab.parentElement.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('on', x === lab));
+  });
+  m.addEventListener('change', (e) => { if (e.target.dataset.color) redraw(); });
+  m.querySelector('#look-random').onclick = () => { Object.assign(look, randomLook()); redraw(); };
   m.querySelector('#look-reset').onclick = () => { Object.assign(look, OWNER_DEFAULT); redraw(); };
   m.querySelector('#look-ok').onclick = () => {
     S.owner = { ...look };

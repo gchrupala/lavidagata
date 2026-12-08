@@ -42,14 +42,33 @@ export const LAKE_ACTIVITIES = {
 };
 
 // The player's look. The default is a girl; the Bag lets you change it.
-export const OWNER_DEFAULT = { hair: 'pony', hairColor: '#6b4226', skin: '#f2c9a4', top: '#e8708a', bottom: 'skirt', bottomColor: '#4a6fa5' };
+export const OWNER_DEFAULT = {
+  hair: 'pony', hairColor: '#6b4226', skin: '#f2c9a4', face: 'plain', glasses: 'none',
+  topStyle: 'tee', pattern: 'plain', top: '#e8708a', bottom: 'skirt', bottomColor: '#4a6fa5',
+  shoes: 'flats', shoeColor: '#3b2f2a', hat: 'none', accent: '#ffd166',
+};
 export const OWNER_OPTIONS = {
-  hair: [['pony', 'Ponytail'], ['long', 'Long'], ['bob', 'Bob'], ['buns', 'Buns'], ['curly', 'Curly'], ['short', 'Short']],
-  hairColor: ['#2b1d16', '#6b4226', '#a8642e', '#e2b25c', '#c94f2e', '#8a8fa8'],
-  skin: ['#fbe0c8', '#f2c9a4', '#d9a77c', '#b07a52', '#7a4e33'],
-  top: ['#e8708a', '#f2a541', '#5aae7a', '#4f8fd6', '#9a6ad0', '#f4f1ea'],
-  bottom: [['skirt', 'Skirt'], ['trousers', 'Trousers'], ['shorts', 'Shorts']],
-  bottomColor: ['#4a6fa5', '#2f3a4a', '#c0504d', '#6a8f5c', '#c9a35a'],
+  hair: [['pony', 'Ponytail'], ['long', 'Long'], ['wavy', 'Wavy'], ['bob', 'Bob'], ['bangs', 'Bangs'], ['pixie', 'Pixie'],
+    ['short', 'Short'], ['buzz', 'Buzz cut'], ['buns', 'Space buns'], ['topknot', 'Top knot'], ['pigtails', 'Pigtails'],
+    ['braids', 'Braids'], ['curly', 'Curly'], ['afro', 'Afro'], ['spiky', 'Spiky'], ['mohawk', 'Mohawk']],
+  hairColor: ['#1f1612', '#4a2e1f', '#6b4226', '#a8642e', '#8e3b26', '#c94f2e', '#e2b25c', '#f1e3b5',
+    '#8a8fa8', '#e8e6e3', '#f28bb6', '#9b6bd6', '#4f8fd6', '#2fb3a5', '#6dbb5a'],
+  skin: ['#fde7d6', '#fbe0c8', '#f2c9a4', '#e8b88f', '#d9a77c', '#c18a5e', '#b07a52', '#8d5a3b', '#7a4e33', '#5b3a26'],
+  face: [['plain', 'Smile'], ['grin', 'Big grin'], ['freckles', 'Freckles'], ['lashes', 'Lashes'], ['rosy', 'Rosy cheeks']],
+  glasses: [['none', 'None'], ['round', 'Round'], ['square', 'Square'], ['sunglasses', 'Sunglasses'], ['hearts', 'Heart shades']],
+  topStyle: [['tee', 'T-shirt'], ['long', 'Long sleeves'], ['tank', 'Tank top'], ['puff', 'Blouse'], ['hoodie', 'Hoodie'],
+    ['turtleneck', 'Turtleneck'], ['jacket', 'Jacket'], ['dress', 'Dress']],
+  pattern: [['plain', 'Plain'], ['stripes', 'Stripes'], ['dots', 'Dots'], ['checks', 'Checks'], ['heart', 'Heart'],
+    ['star', 'Star'], ['flower', 'Flower'], ['cat', 'Cat']],
+  top: ['#e8708a', '#f7b6c8', '#c0504d', '#f2a541', '#f6d55c', '#5aae7a', '#2fb3a5', '#4f8fd6', '#3a4f8f', '#9a6ad0', '#f4f1ea', '#3b3b3b'],
+  bottom: [['skirt', 'Skirt'], ['maxi', 'Long skirt'], ['tutu', 'Tutu'], ['trousers', 'Trousers'], ['flares', 'Flares'],
+    ['leggings', 'Leggings'], ['shorts', 'Shorts'], ['overalls', 'Dungarees']],
+  bottomColor: ['#4a6fa5', '#7fa7d6', '#2f3a4a', '#3b3b3b', '#c0504d', '#e8708a', '#9a6ad0', '#6a8f5c', '#c9a35a', '#f4f1ea'],
+  shoes: [['flats', 'Flats'], ['sneakers', 'Sneakers'], ['sandals', 'Sandals'], ['boots', 'Boots'], ['wellies', 'Wellies'], ['slippers', 'Cat slippers']],
+  shoeColor: ['#3b2f2a', '#f4f1ea', '#e8708a', '#c0504d', '#f6d55c', '#5aae7a', '#4f8fd6', '#9a6ad0'],
+  hat: [['none', 'None'], ['bow', 'Bow'], ['headband', 'Headband'], ['flower', 'Flower'], ['clips', 'Hair clips'],
+    ['catears', 'Cat ears'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['sunhat', 'Sun hat'], ['crown', 'Crown']],
+  accent: ['#ffd166', '#f28bb6', '#e0453a', '#f2a541', '#5aae7a', '#4f8fd6', '#9a6ad0', '#ffffff', '#3b3b3b'],
 };
 
 export const NAMES = [

@@ -776,8 +776,8 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .walk-scene .path { position: absolute; left: 0; right: 0; bottom: 12px; height: 26px; background: linear-gradient(#f1e5c6, #d9c59c); box-shadow: 0 -2px 0 #c4ad80; }
 .walkers { position: absolute; bottom: 20px; left: 0; display: flex; align-items: flex-end; animation: walkAcross 5s linear forwards; }
 .walker-person svg { width: 60px; display: block; }
-.walker-person .legs path { transform-box: fill-box; transform-origin: 50% 0; animation: stepLeg .4s ease-in-out infinite alternate; }
-.walker-person .legs path:nth-child(2) { animation-direction: alternate-reverse; }
+.walker-person .legs .leg { transform-box: fill-box; transform-origin: 50% 0; animation: stepLeg .4s ease-in-out infinite alternate; }
+.walker-person .legs .leg:nth-child(2) { animation-direction: alternate-reverse; }
 @keyframes stepLeg { from { transform: rotate(10deg); } to { transform: rotate(-10deg); } }
 .leash { width: 50px; height: 30px; border-bottom: 2px solid #3a6ea5; border-radius: 0 0 50% 50%; margin-bottom: 44px; margin-left: -8px; margin-right: -26px; position: relative; z-index: 1; }
 .walker-cat { width: 96px; margin-left: -10px; margin-bottom: -8px; }
@@ -1154,7 +1154,7 @@ button.chip.warn:hover { background: #fbd6d4; }
 /* ---- the player, clock and meal times ------------------------------------- */
 .hud-right { display: flex; align-items: center; gap: 8px; }
 .hud-owner { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #f1d38a; background: #fff6e6; overflow: hidden; padding: 0; box-shadow: var(--shadow); cursor: pointer; flex: none; }
-.hud-owner svg { width: 66px; margin: -2px 0 0 -10px; display: block; }
+.hud-owner svg { width: 100%; height: 100%; display: block; }
 .hud-clock { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: .9rem; vertical-align: 2px; }
 .hud-clock svg { width: 14px; height: 14px; color: var(--muted); }
 .hud-clock small { color: var(--muted); font-weight: 700; }
@@ -1355,16 +1355,32 @@ button.chip.warn:hover { background: #fbd6d4; }
 .sneak-btn:active { transform: scale(.97); filter: brightness(.95); }
 
 /* ---- your look ----------------------------------------------------------------- */
-.look { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: start; margin-bottom: 12px; }
-.look-preview { background: radial-gradient(circle at 50% 40%, #fff, #f6ead7); border-radius: 16px; padding: 10px 20px; }
+.look-modal { width: min(760px, 100%); }
+.look { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: start; margin-bottom: 12px; }
+.look-preview { background: radial-gradient(circle at 50% 40%, #fff, #f6ead7); border-radius: 16px; padding: 10px 22px; position: sticky; top: 0; }
 .look-preview svg { width: 100%; display: block; }
-.look-controls { display: grid; gap: 10px; }
-.look-row { display: grid; gap: 4px; }
+.look-side { min-width: 0; display: grid; gap: 10px; }
+.look-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.look-tabs button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer; color: inherit; }
+.look-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.look-controls { display: grid; gap: 12px; max-height: min(52vh, 440px); overflow-y: auto; padding: 2px 4px 4px 2px; }
+.look-row { display: grid; gap: 6px; }
 .look-row > span { font-size: .8rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.look-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.look-note { margin: 0; }
+.look-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
+.look-thumb { display: grid; gap: 2px; justify-items: center; padding: 4px 4px 6px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
+.look-thumb.on { border-color: var(--accent); background: #fff4e8; }
+.look-thumb .lt-pic { width: 100%; aspect-ratio: 1; display: block; background: radial-gradient(circle at 50% 45%, #fff, #f8efe2); border-radius: 8px; }
+.look-thumb svg { width: 100%; height: 100%; display: block; }
+.look-thumb small { font-size: .72rem; font-weight: 700; line-height: 1.15; text-align: center; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; position: relative; }
 .swatch.on { box-shadow: 0 0 0 3px var(--accent); }
+.swatch.custom { display: grid; place-items: center; background: conic-gradient(#f66, #fd6, #6d8, #6cf, #a7f, #f6c, #f66); overflow: hidden; }
+.swatch.custom.on { background: var(--c); }
+.swatch.custom span { width: 16px; height: 16px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 900; font-size: 14px; line-height: 1; color: #6b5a4a; }
+.swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+.look-actions { flex-wrap: wrap; gap: 8px; }
 
 /* ---- small screens -------------------------------------------------------- */
 @media (max-width: 760px) {
@@ -1382,9 +1398,9 @@ button.chip.warn:hover { background: #fbd6d4; }
   .room-tabs button { padding: 4px 8px; font-size: .82rem; flex: none; }
   .lake-scene { margin: 0 8px; height: clamp(250px, 40vh, 460px); }
   .lake-panel { margin: 10px 8px 20px; }
-  .look { grid-template-columns: 96px 1fr; gap: 10px; }
+  .look { grid-template-columns: 92px 1fr; gap: 10px; } .look-preview { padding: 6px 8px; } .look-thumbs { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } .look-controls { max-height: 46vh; } .look-actions .btn { padding-inline: 12px; }
   .meals { gap: 4px; } .meal { padding: 4px 6px; } .meal small { display: none; }
-  .hud-owner { width: 38px; height: 38px; } .hud-owner svg { width: 58px; margin-left: -9px; }
+  .hud-owner { width: 38px; height: 38px; }
   .hud-clock { margin-left: 0; }
   .walk-btn { display: none; }
   .home-panel { margin: 10px 8px 20px; }
