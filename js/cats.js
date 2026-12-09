@@ -1,6 +1,7 @@
 // Cat generation and procedural SVG drawing.
 import { BREEDS, COATS, PERSONALITIES, NAMES, ALLERGENS, SCARS, RULES } from './data.js';
 import { rand, randInt, chance, pick, pickWeighted, clamp, shuffle } from './util.js';
+import { t } from './i18n.js';
 
 let nextId = Date.now() % 100000;
 
@@ -39,6 +40,7 @@ export function generateCat(usedNames = new Set()) {
   return {
     id: nextId++,
     name,
+    sex: chance(0.5) ? 'f' : 'm',
     breed,
     coat,
     eyes,
@@ -72,13 +74,16 @@ export function generateShelter() {
 }
 
 export const ageLabel = (cat) => {
-  if (cat.ageYears === 0) return 'Under 1 year (kitten)';
-  return `${cat.ageYears} year${cat.ageYears === 1 ? '' : 's'}`;
+  if (cat.ageYears === 0) return t('Under 1 year (kitten)');
+  return t('{count} years', { count: cat.ageYears });
 };
 
-export const shortAge = (cat) => (cat.ageYears === 0 ? 'kitten' : `${cat.ageYears} yr${cat.ageYears === 1 ? '' : 's'}`);
+export const shortAge = (cat) => (cat.ageYears === 0 ? t('kitten') : t('{count} yrs', { count: cat.ageYears }));
 
-export const raceLabel = (cat) => (cat.breed === 'Mixed' ? `Mixed (${COATS[cat.coat].label.toLowerCase()})` : cat.breed);
+// The coat is given no cat params: in Polish it agrees with the breed word.
+export const raceLabel = (cat) => (cat.breed === 'Mixed'
+  ? t('Mixed ({coat})', { coat: t(COATS[cat.coat].label).toLowerCase() })
+  : t(cat.breed));
 
 export const moodFor = (cat) => {
   const p = PERSONALITIES[cat.personality];

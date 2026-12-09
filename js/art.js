@@ -1,5 +1,6 @@
 // Small hand-drawn SVG art: icons, shop items, furniture, buildings.
 import { OWNER_DEFAULT } from './data.js';
+import { t } from './i18n.js';
 
 const svg = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
 const O = 'rgba(60,40,30,.35)';
@@ -49,8 +50,8 @@ export function itemSVG(item) {
           <rect x="21" y="27" width="38" height="28" rx="7" fill="#fffdf7" ${S}/>
           <ellipse cx="40" cy="37" rx="9" ry="7" fill="${c}"/>
           <circle cx="33" cy="30" r="3.4" fill="${c}"/><circle cx="40" cy="27.5" r="3.4" fill="${c}"/><circle cx="47" cy="30" r="3.4" fill="${c}"/>
-          <text x="40" y="52" text-anchor="middle" font-size="6.5" font-weight="800" fill="#6b4a32" font-family="sans-serif">CAT FOOD</text>
-          <text x="40" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff" font-family="sans-serif">${item.ingredients[0].toUpperCase()}</text>`;
+          <text x="40" y="52" text-anchor="middle" font-size="6.5" font-weight="800" fill="#6b4a32" font-family="sans-serif">${t('CAT FOOD')}</text>
+          <text x="40" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff" font-family="sans-serif">${t(item.ingredients[0]).toUpperCase()}</text>`;
       }
       case 'bed-cushion':
         return `<defs>${RG(g('o'), [[0, '#f8c4d3'], [0.7, '#e98aa6'], [1, '#c96585']], 0.45, 0.3, 0.7)}${RG(g('i'), [[0, '#fde3ea'], [1, '#f2aabf']], 0.5, 0.35, 0.6)}${SHADOW(g('sh'))}</defs>
@@ -544,11 +545,13 @@ export const BUILDINGS = {
     <rect x="48" y="80" width="24" height="24" rx="2" fill="url(#${g('gl')})" stroke="#2f6fa3" stroke-width="2"/><path d="M60 80 v24" stroke="#2f6fa3" stroke-width="1.5"/>
     <path d="M24 92 c0 -2 3 -3 4 -1 c1 -2 4 -1 4 1 c0 2 -4 4 -4 4 s-4 -2 -4 -4 Z M88 92 c0 -2 3 -3 4 -1 c1 -2 4 -1 4 1 c0 2 -4 4 -4 4 s-4 -2 -4 -4 Z" fill="#e86f8c"/>
     <path d="M14 30 v72" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>`),
-  shop: paint('0 0 120 110', (g) => `
+  // Painted each time it is read, so the sign follows the current language.
+  get shop() {
+    return paint('0 0 120 110', (g) => `
     <defs>${LG(g('wall'), [[0, '#fffaf0'], [1, '#efe2c8']])}${LG(g('gl'), [[0, '#e3f4fb'], [1, '#a9d3ea']])}</defs>
     <rect x="12" y="34" width="96" height="70" rx="3" fill="url(#${g('wall')})" ${S}/>
     <rect x="16" y="6" width="88" height="20" rx="5" fill="#3d7a3d" ${S}/>
-    <text x="60" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing="1">SHOP</text>
+    <text x="60" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="sans-serif" letter-spacing="1">${t('SHOP')}</text>
     <path d="M8 26 h104 l-4 16 H12 Z" fill="#5cb85c" ${S}/>
     <path d="M20 26 l-2 16 M36 26 l-1 16 M52 26 v16 M68 26 v16 M84 26 l1 16 M100 26 l2 16" stroke="#fff" stroke-width="7"/>
     <path d="M12 42 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0" fill="#5cb85c" stroke="#3d7a3d" stroke-width="1"/>
@@ -557,7 +560,8 @@ export const BUILDINGS = {
     <path d="M24 86 L40 58" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
     <rect x="68" y="56" width="30" height="48" rx="2" fill="url(#${g('gl')})" stroke="#3d7a3d" stroke-width="2.5"/>
     <path d="M83 56 v48" stroke="#3d7a3d" stroke-width="2"/><circle cx="80" cy="82" r="1.6" fill="#3d7a3d"/><circle cx="86" cy="82" r="1.6" fill="#3d7a3d"/>
-    <path d="M12 104 h96" stroke="#c9b48e" stroke-width="2"/>`),
+    <path d="M12 104 h96" stroke="#c9b48e" stroke-width="2"/>`);
+  },
 };
 
 export const LEASH_PERSON = paint('0 0 60 120', (g) => `
@@ -590,14 +594,15 @@ export const POND = paint('0 0 160 90', (g) => `
   <path d="M8 46 v-16 M13 44 v-20 M146 50 v-14 M151 48 v-18" stroke="#4d8a4a" stroke-width="2.5" stroke-linecap="round"/>
   <ellipse cx="13" cy="24" rx="2.5" ry="6" fill="#8b5a2b"/><ellipse cx="151" cy="30" rx="2.5" ry="6" fill="#8b5a2b"/>`);
 
-export const VET_POSTER = paint('0 0 90 120', (g) => `
+// Painted when turned into text, so the words follow the current language.
+export const VET_POSTER = { toString: () => paint('0 0 90 120', (g) => `
   <defs>${LG(g('bg'), [[0, '#fff8ea'], [1, '#f6e6c8']])}</defs>
   <rect x="2" y="2" width="86" height="116" rx="3" fill="url(#${g('bg')})" ${S}/>
   <circle cx="45" cy="6" r="3" fill="#e2574c"/>
   <path d="M45 72 C20 56 18 34 32 28 C40 25 45 32 45 36 C45 32 50 25 58 28 C72 34 70 56 45 72 Z" fill="#f08a9a" ${S}/>
   <g fill="#fff"><ellipse cx="45" cy="52" rx="7" ry="5.5"/><circle cx="37" cy="44" r="2.8"/><circle cx="42" cy="40" r="2.8"/><circle cx="48" cy="40" r="2.8"/><circle cx="53" cy="44" r="2.8"/></g>
-  <text x="45" y="90" text-anchor="middle" font-size="9" font-weight="800" fill="#6b4a32" font-family="sans-serif">HEALTHY CATS</text>
-  <text x="45" y="102" text-anchor="middle" font-size="9" font-weight="800" fill="#6b4a32" font-family="sans-serif">ARE HAPPY CATS</text>`);
+  <text x="45" y="90" text-anchor="middle" font-size="9" font-weight="800" fill="#6b4a32" font-family="sans-serif">${t('HEALTHY CATS')}</text>
+  <text x="45" y="102" text-anchor="middle" font-size="9" font-weight="800" fill="#6b4a32" font-family="sans-serif">${t('ARE HAPPY CATS')}</text>`) };
 
 export const VET_CABINET = paint('0 0 110 150', (g) => `
   <defs>${LG(g('c'), [[0, '#ffffff'], [1, '#d9e4ee']], 1, 0)}${LG(g('gl'), [[0, '#eaf6fb'], [1, '#c4e0ee']])}${SHADOW(g('sh'))}</defs>
@@ -704,20 +709,21 @@ export const CARRIER = paint('0 0 140 110', (g) => `
   <path d="M14 22 h50" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`);
 export const CARRIER_BARS = svg('0 0 140 110', `<path d="M38 30 v60 M52 30 v60 M66 30 v60 M80 30 v60 M94 30 v60 M108 30 v60" stroke="#dfe6ee" stroke-width="3.5"/><rect x="26" y="30" width="88" height="60" rx="10" fill="none" stroke="#3d6a8f" stroke-width="3"/>`);
 
-BUILDINGS.asylum = paint('0 0 120 110', (g) => `
+// Painted each time it is read, so the sign follows the current language.
+Object.defineProperty(BUILDINGS, 'asylum', { enumerable: true, get: () => paint('0 0 120 110', (g) => `
   <defs>${LG(g('wall'), [[0, '#fde9dc'], [1, '#f0c9b0']])}${LG(g('roof'), [[0, '#a98ad6'], [1, '#6f52a0']])}${LG(g('win'), [[0, '#fff3c4'], [1, '#f6d77a']])}</defs>
   <rect x="10" y="38" width="100" height="66" rx="3" fill="url(#${g('wall')})" ${S}/>
   <path d="M2 42 L22 16 H98 L118 42 Z" fill="url(#${g('roof')})" ${S}/>
   <path d="M40 16 L36 6 L46 13 Z M80 16 L84 6 L74 13 Z" fill="#6f52a0"/>
   <rect x="30" y="20" width="60" height="16" rx="5" fill="#fff" ${S}/>
-  <text x="60" y="32" text-anchor="middle" font-size="9" font-weight="800" fill="#6f52a0" font-family="sans-serif">CATS</text>
+  <text x="60" y="32" text-anchor="middle" font-size="9" font-weight="800" fill="#6f52a0" font-family="sans-serif">${t('CATS')}</text>
   <rect x="48" y="70" width="24" height="34" rx="11" fill="#8b5a2b" ${S}/><circle cx="67" cy="88" r="1.6" fill="#f2c14e"/>
   <rect x="18" y="52" width="22" height="20" rx="3" fill="url(#${g('win')})" stroke="#8b623d" stroke-width="2"/>
   <rect x="80" y="52" width="22" height="20" rx="3" fill="url(#${g('win')})" stroke="#8b623d" stroke-width="2"/>
   <path d="M23 52 v20 M28 52 v20 M33 52 v20 M85 52 v20 M90 52 v20 M95 52 v20" stroke="#8b623d" stroke-width="1.4"/>
   <path d="M24 66 l3 -6 l3 6 Z M86 66 l3 -6 l3 6 Z" fill="#3b2f2a"/><circle cx="27" cy="68" r="3.5" fill="#3b2f2a"/><circle cx="89" cy="68" r="3.5" fill="#e8954a"/>
   <path d="M54 50 c0 -3 4 -4 6 -1 c2 -3 6 -2 6 1 c0 3 -6 6 -6 6 s-6 -3 -6 -6 Z" fill="#e86f8c"/>
-  <path d="M2 104 h116" stroke="#c9b48e" stroke-width="2"/>`);
+  <path d="M2 104 h116" stroke="#c9b48e" stroke-width="2"/>`) });
 
 // ---- the player ----------------------------------------------------------------
 // A girl by default; every part comes from the player's look (see OWNER_OPTIONS).
@@ -1205,12 +1211,13 @@ export const TRUNK = paint('0 0 190 140', (g) => `
   <path d="M40 58 V132 M150 58 V132" stroke="#d8b25a" stroke-width="6"/>
   <rect x="84" y="54" width="22" height="22" rx="4" fill="#e5c46a" ${S}/><circle cx="95" cy="66" r="3" fill="#5a3a20"/>`);
 
-export const ATTIC_BOXES = paint('0 0 230 210', (g) => {
+// Painted when turned into text, so the box labels follow the current language.
+export const ATTIC_BOXES = { toString: () => paint('0 0 230 210', (g) => {
   const box = (x, y, w, h, label) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#${g('b')})" ${S}/><path d="M${x} ${y + 14} H${x + w}" stroke="rgba(120,80,40,.3)" stroke-width="2"/><rect x="${x + w / 2 - 6}" y="${y}" width="12" height="${h}" fill="#e9d9a8" opacity=".7"/>${label ? `<text x="${x + w / 2}" y="${y + h * 0.66}" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="13" fill="#7a5530">${label}</text>` : ''}`;
   return `<defs>${LG(g('b'), [[0, '#d9b27a'], [1, '#bf9156']])}${SHADOW(g('sh'))}</defs>
     ${shade(g('sh'), 115, 206, 110, 5)}
-    ${box(8, 112, 110, 92, 'TOYS')}${box(122, 128, 100, 76, 'BOOKS')}${box(30, 34, 96, 78, '')}${box(132, 64, 70, 64, 'XMAS')}`;
-});
+    ${box(8, 112, 110, 92, t('TOYS'))}${box(122, 128, 100, 76, t('BOOKS'))}${box(30, 34, 96, 78, '')}${box(132, 64, 70, 64, t('XMAS'))}`;
+}) };
 
 export const CUSHIONS = svg('0 0 170 90', `<ellipse cx="85" cy="84" rx="80" ry="5" fill="rgba(60,40,20,.18)"/>
   <rect x="6" y="40" width="96" height="44" rx="18" fill="#9a6ad0" stroke="rgba(60,40,30,.35)" stroke-width="1.5"/>

@@ -6,9 +6,10 @@ import { catSVG, catWalkSVG } from './cats.js';
 import { ICONS, SIGNALS, HAND, HOOP, TOOLS, itemSVG } from './art.js';
 import { itemById, COATS, PERSONALITIES } from './data.js';
 import { clamp, chance, pick, rand, escapeHtml as h } from './util.js';
+import { t, catP } from './i18n.js';
 
 const HEART = `<span class="fx-heart">${ICONS.heart}</span>`;
-const head = (title) => `<div class="mg-head"><h2>${title}</h2><button class="btn ghost small" data-quit>Stop</button></div>`;
+const head = (title) => `<div class="mg-head"><h2>${title}</h2><button class="btn ghost small" data-quit>${t('Stop')}</button></div>`;
 const relPos = (el, e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, r]; };
 
 // ---------------------------------------------------------------------------
@@ -24,7 +25,8 @@ const WRONG = [
 
 export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
   return new Promise((resolve) => {
-    const n = h(cat.name);
+    const P = (extra) => catP(cat, extra);
+    const trickName = h(t(trick.name));
     let reps = progress;
     let focus = 4 + Math.floor(cat.trust / 34);
     let treatsLeft = treats;
@@ -38,7 +40,7 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
     let finished = false;
 
     const m = modal(`
-      ${head(`Teach ${n}: ${h(trick.name)}`)}
+      ${head(t('Teach {n}: {trick}', P({ trick: trickName })))}
       <div class="train-stage">
         <div class="train-prop">${trick.anim === 'jump' ? `<div class="prop-hoop">${HOOP}</div>` : ''}${trick.anim === 'fetch' ? '<div class="prop-ball"></div>' : ''}</div>
         <div class="train-cat" style="--s:${cat.size}"><div class="tc-inner">${catSVG(cat, 'calm', 't')}</div></div>
@@ -46,15 +48,15 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
         <div class="train-sign"></div>
       </div>
       <div class="train-hud">
-        <div><small>Learned</small><span class="reps"></span></div>
-        <div><small>Focus</small><span class="focus"></span></div>
+        <div><small>${t('Learned')}</small><span class="reps"></span></div>
+        <div><small>${t('Focus')}</small><span class="focus"></span></div>
       </div>
       <div class="train-seq"></div>
       <p class="mg-msg"></p>
-      <div class="train-pad">${Object.entries(SIGNALS).map(([k, s]) => `<button class="sig" data-sig="${k}" style="--c:${s.color}" disabled>${s.svg}<span>${s.label}</span></button>`).join('')}</div>
+      <div class="train-pad">${Object.entries(SIGNALS).map(([k, s]) => `<button class="sig" data-sig="${k}" style="--c:${s.color}" disabled>${s.svg}<span>${t(s.label)}</span></button>`).join('')}</div>
       <div class="train-foot">
-        ${treats ? `<label class="check"><input type="checkbox" id="t-treat" checked> Reward with treats <span class="muted">(${treats} left)</span></label>` : '<span class="small muted">Tip: treats from the supermarket make cats keener.</span>'}
-        <button class="btn primary praise" data-praise disabled>${ICONS.heart}<span>Praise!</span></button>
+        ${treats ? `<label class="check"><input type="checkbox" id="t-treat" checked> ${t('Reward with treats <span class="muted">({count} left)</span>', { count: treats })}</label>` : `<span class="small muted">${t('Tip: treats from the supermarket make cats keener.')}</span>`}
+        <button class="btn primary praise" data-praise disabled>${ICONS.heart}<span>${t('Praise!')}</span></button>
       </div>`, { cls: 'mg-modal', locked: true });
 
     const q = (s) => m.querySelector(s);
@@ -75,7 +77,7 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
     };
     const hud = () => {
       q('.reps').innerHTML = Array.from({ length: trick.reps }, (_, i) => `<i class="${i < reps ? 'on' : ''}">${ICONS.star}</i>`).join('');
-      q('.focus').innerHTML = Array.from({ length: Math.max(focus, 0) }, () => `<i>${ICONS.paw}</i>`).join('') || '<em>none</em>';
+      q('.focus').innerHTML = Array.from({ length: Math.max(focus, 0) }, () => `<i>${ICONS.paw}</i>`).join('') || `<em>${t('none')}</em>`;
     };
     const slots = (shown = [], wrongAt = -1) => {
       seqEl.innerHTML = trick.signals.map((k, i) => {
@@ -95,7 +97,7 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
       entered = [];
       setPad(false);
       praiseBtn.disabled = true;
-      setMsg(`Watch the hand signals for <b>${h(trick.name)}</b>…`);
+      setMsg(t('Watch the hand signals for <b>{trick}</b>…', { trick: trickName }));
       slots();
       await wait(500);
       for (let i = 0; i < trick.signals.length; i++) {
@@ -109,7 +111,7 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
       slots();
       phase = 'input';
       setPad(true);
-      setMsg('Your turn: give the same signals, in the same order.');
+      setMsg(t('Your turn: give the same signals, in the same order.'));
     }
 
     async function attempt() {
@@ -123,21 +125,21 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
       praised = null;
       praiseBtn.disabled = false;
       praiseBtn.classList.add('ready');
-      setMsg(`Watch ${n} closely and press <b>Praise!</b> the moment ${n} does the trick.`);
+      setMsg(t('Watch {n} closely and press <b>Praise!</b> the moment {n} does the trick.', P()));
       say('…');
       await wait(rand(700, 1400));
       if (!alive()) return;
       windowOpen = true;
-      if (actRight) { drawCat('happy'); say(`${trick.name}!`); await anim(`do-${trick.anim}`, 1700); }
-      else { drawCat(wrong.mood); say(wrong.text); await anim(wrong.cls, 1700); }
+      if (actRight) { drawCat('happy'); say(`${t(trick.name)}!`); await anim(`do-${trick.anim}`, 1700); }
+      else { drawCat(wrong.mood); say(t(wrong.text)); await anim(wrong.cls, 1700); }
       windowOpen = false;
       if (!alive()) return;
       praiseBtn.disabled = true;
       praiseBtn.classList.remove('ready');
       drawCat('calm');
       if (praised !== true) {
-        if (actRight) setMsg(`${praised === 'early' ? 'Too early!' : 'Too slow!'} Praise ${n} right <i>while</i> ${n} does the trick.`);
-        else setMsg(`Good: you didn't praise ${n} for ${wrong.what}.`);
+        if (actRight) setMsg(`${praised === 'early' ? t('Too early!') : t('Too slow!')} ${t('Praise {n} right <i>while</i> {n} does the trick.', P())}`);
+        else setMsg(t("Good: you didn't praise {n} for {what}.", P({ what: t(wrong.what) })));
       }
       await wait(1400);
       next();
@@ -153,7 +155,7 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
     async function learned() {
       phase = 'done';
       setPad(false);
-      setMsg(`<b>${n} learned ${h(trick.name)}!</b>`);
+      setMsg(t('<b>{n} learned {trick}!</b>', P({ trick: trickName })));
       drawCat('happy');
       burst(stage, stage.clientWidth / 2, stage.clientHeight * 0.3, HEART, 'heart', 8);
       anim(`do-${trick.anim}`, 1700);
@@ -163,12 +165,12 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
       phase = 'done';
       setPad(false);
       drawCat('sleep');
-      say('*yawn*');
-      setMsg(`${n} has had enough for now. Progress so far: <b>${reps}/${trick.reps}</b>. Try again later!`);
+      say(t('*yawn*'));
+      setMsg(t('{n} has had enough for now. Progress so far: <b>{reps}/{total}</b>. Try again later!', P({ reps, total: trick.reps })));
       finishButton();
     }
     function finishButton() {
-      q('.train-foot').innerHTML = '<span></span><button class="btn primary" data-finish>Done</button>';
+      q('.train-foot').innerHTML = `<span></span><button class="btn primary" data-finish>${t('Done')}</button>`;
       q('[data-finish]').onclick = () => finish();
     }
     function finish() {
@@ -195,23 +197,23 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
           focus--;
           hud();
           say('?');
-          setMsg(`That's not the right signal. ${n} looks confused.`);
+          setMsg(t("That's not the right signal. {n} looks confused.", P()));
           wait(1300).then(() => (focus <= 0 ? alive() && tired() : demo()));
         }
         return;
       }
       if (e.target.closest('[data-praise]') && phase === 'act' && praised === null) {
-        if (!windowOpen) { praised = 'early'; setMsg('Too early! Wait until the cat does something.'); return; }
+        if (!windowOpen) { praised = 'early'; setMsg(t('Too early! Wait until the cat does something.')); return; }
         praised = true;
         const r = catEl.getBoundingClientRect(), sr = stage.getBoundingClientRect();
         if (actRight) {
           reps++;
           if (useTreats()) { treatsLeft--; treatsUsed++; }
           burst(stage, r.left - sr.left + r.width / 2, r.top - sr.top + 10, HEART, 'heart', 3);
-          setMsg(`Yes! Good ${n}!${treatsUsed ? ' Here is a treat.' : ''}`);
+          setMsg(treatsUsed ? t('Yes! Good {n}! Here is a treat.', P()) : t('Yes! Good {n}!', P()));
         } else {
           reps = Math.max(0, reps - 1);
-          setMsg(`Oops! You praised ${n} for ${wrong.what}. Now ${n} is mixed up.`);
+          setMsg(t('Oops! You praised {n} for {what}. Now {n} is mixed up.', P({ what: t(wrong.what) })));
         }
         hud();
       }
@@ -226,17 +228,16 @@ export function trainTrick({ cat, trick, progress = 0, willing, treats = 0 }) {
 // ---------------------------------------------------------------------------
 export function playSession({ cat, toys, willing, goal = 5 }) {
   return new Promise((resolve) => {
-    const n = h(cat.name);
     const m = modal(`
-      ${head(`Playtime with ${n}`)}
-      <div class="toy-pick">${toys.map((id, i) => `<button class="toy-chip ${i === toys.length - 1 ? 'on' : ''}" data-toy="${id}">${itemSVG(itemById(id))}<span>${h(itemById(id).name)}</span></button>`).join('')}</div>
+      ${head(t('Playtime with {n}', catP(cat)))}
+      <div class="toy-pick">${toys.map((id, i) => `<button class="toy-chip ${i === toys.length - 1 ? 'on' : ''}" data-toy="${id}">${itemSVG(itemById(id))}<span>${h(t(itemById(id).name))}</span></button>`).join('')}</div>
       <div class="play-area">
         <svg class="play-string" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0"/></svg>
         <div class="play-toy"></div>
         <div class="play-cat"><div class="pc-flip"><div class="pc-sit">${catSVG(cat, 'calm', 'p')}</div><div class="pc-walk">${catWalkSVG(cat, 'p')}</div></div><div class="play-say"></div></div>
       </div>
-      <div class="play-hud"><span>Catches <b class="catches">0</b>/${goal}</span><span class="interest-wrap">Interest <span class="bar"><i class="interest"></i></span></span></div>
-      <p class="mg-msg">Move the toy around (drag it on a phone). Wiggle it near the floor so ${n} can pounce!</p>`, { cls: 'mg-modal', locked: true });
+      <div class="play-hud"><span>${t('Catches <b class="catches">0</b>/{goal}', { goal })}</span><span class="interest-wrap">${t('Interest')} <span class="bar"><i class="interest"></i></span></span></div>
+      <p class="mg-msg">${t('Move the toy around (drag it on a phone). Wiggle it near the floor so {n} can pounce!', catP(cat))}</p>`, { cls: 'mg-modal', locked: true });
 
     const q = (s) => m.querySelector(s);
     const area = q('.play-area'), toyEl = q('.play-toy'), line = q('.play-string line'), catEl = q('.play-cat'), flip = q('.pc-flip');
@@ -306,20 +307,20 @@ export function playSession({ cat, toys, willing, goal = 5 }) {
             catches++;
             q('.catches').textContent = catches;
             burst(area, tx, ty - 20, HEART, 'heart', 2);
-            say(pick(['Got it!', 'mrrow!', '!!']));
+            say(pick([t('Got it!'), t('mrrow!'), '!!']));
             mode = 'cool'; modeUntil = now + 800;
             if (catches >= goal) {
-              msgEl.innerHTML = `<b>What a game!</b> ${n} is tired and happy.`;
+              msgEl.innerHTML = t('<b>What a game!</b> {n} is tired and happy.', catP(cat));
               ending = true;
               setTimeout(finish, 1300);
             }
-          } else { say('missed!'); mode = 'cool'; modeUntil = now + 400; }
+          } else { say(t('missed!')); mode = 'cool'; modeUntil = now + 400; }
         } else mode = 'sit';
       }
       if (mode !== 'pounce' && mode !== 'cool') {
         if (interest < 0.3) {
           mode = 'sit';
-          if (now - started > 2500) msgEl.textContent = `${cat.name} is watching… keep the toy moving to get ${cat.name} interested.`;
+          if (now - started > 2500) msgEl.textContent = t('{n} is watching… keep the toy moving to get {n} interested.', catP(cat, { n: cat.name }));
         } else if (Math.abs(dx) > catW * 0.3) {
           mode = 'run';
           facing = Math.sign(dx);
@@ -337,7 +338,7 @@ export function playSession({ cat, toys, willing, goal = 5 }) {
       toyEl.style.transform = `translate(${tx}px, ${ty}px)`;
       line.setAttribute('x1', tx + 30); line.setAttribute('y1', 0); line.setAttribute('x2', tx); line.setAttribute('y2', ty - 12);
       line.style.display = laser ? 'none' : '';
-      if (now - started > 60000 && !ending) { msgEl.textContent = 'Time for a rest.'; ending = true; setTimeout(finish, 900); }
+      if (now - started > 60000 && !ending) { msgEl.textContent = t('Time for a rest.'); ending = true; setTimeout(finish, 900); }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -349,17 +350,16 @@ export function playSession({ cat, toys, willing, goal = 5 }) {
 // ---------------------------------------------------------------------------
 export function strokeSession({ cat, tool, willing }) {
   return new Promise((resolve) => {
-    const n = h(cat.name);
     const brush = tool === 'brush';
     const fluffy = ['Persian', 'Maine Coon', 'Ragdoll', 'Norwegian Forest', 'Turkish Angora'].includes(cat.breed);
     const m = modal(`
-      ${head(`${brush ? 'Brush' : 'Pet'} ${n}`)}
+      ${head(brush ? t('Brush {n}', catP(cat)) : t('Pet {n}', catP(cat)))}
       <div class="stroke-stage">
         <div class="stroke-cat" style="--s:${cat.size}">${catSVG(cat, 'calm', 's')}</div>
         <div class="stroke-tool ${brush ? 'is-brush' : ''}">${brush ? itemSVG(itemById('brush')) : HAND}</div>
       </div>
-      <div class="play-hud"><span>${brush ? 'Shiny coat' : 'Happy cat'}</span><span class="bar wide"><i class="fill"></i></span></div>
-      <p class="mg-msg">Press and drag slowly over ${n}'s fur. Most cats love head and chin scratches.</p>`, { cls: 'mg-modal', locked: true });
+      <div class="play-hud"><span>${brush ? t('Shiny coat') : t('Happy cat', catP(cat))}</span><span class="bar wide"><i class="fill"></i></span></div>
+      <p class="mg-msg">${t("Press and drag slowly over {n}'s fur. Most cats love head and chin scratches.", catP(cat))}</p>`, { cls: 'mg-modal', locked: true });
     const q = (s) => m.querySelector(s);
     const stage = q('.stroke-stage'), catEl = q('.stroke-cat'), toolEl = q('.stroke-tool'), msgEl = q('.mg-msg'), fillEl = q('.fill');
     let fill = 0, swats = 0, down = false, lx = 0, ly = 0, lt = 0, sinceFx = 0, belly = 0, coolUntil = 0, mood = 'calm', finished = false;
@@ -397,8 +397,8 @@ export function strokeSession({ cat, tool, willing }) {
       const rx = (px - (cr.left - sr.left)) / cr.width, ry = (py - (cr.top - sr.top)) / cr.height;
       if (rx < 0.12 || rx > 0.88 || ry < 0.1 || ry > 0.95) return;
       if (v > 1900) {
-        msgEl.textContent = 'Gently! Slow strokes feel nicer.';
-        if (['aggressive', 'shy'].includes(cat.personality) && chance(0.02)) swat(px, py, 'Too rough!');
+        msgEl.textContent = t('Gently! Slow strokes feel nicer.');
+        if (['aggressive', 'shy'].includes(cat.personality) && chance(0.02)) swat(px, py, t('Too rough!'));
         return;
       }
       const zone = ry < 0.45 ? 1.35 : (ry > 0.62 && rx > 0.32 && rx < 0.68) ? 'belly' : 1;
@@ -406,7 +406,7 @@ export function strokeSession({ cat, tool, willing }) {
         belly += d;
         if (belly > 220) {
           belly = 0;
-          if (cat.personality !== 'sweet' && chance((1 - willing) * 0.7 + 0.08)) return swat(px, py, 'Not the belly!');
+          if (cat.personality !== 'sweet' && chance((1 - willing) * 0.7 + 0.08)) return swat(px, py, t('Not the belly!'));
         }
       }
       fill = clamp(fill + d * (zone === 'belly' ? 0.8 : zone) * (0.5 + willing * 0.6) * (brush && fluffy ? 1.2 : 1) / need, 0, 1);
@@ -417,10 +417,10 @@ export function strokeSession({ cat, tool, willing }) {
         if (brush) burst(stage, px, py, `<b style="background:${furColor}"></b>`, 'tuft', fluffy ? 3 : 1);
         else burst(stage, px, py - 10, HEART, 'heart');
       }
-      if (fill > 0.25 && mood !== 'purr' && mood !== 'happy') { setMood('purr'); msgEl.textContent = `${cat.name} is purring. Keep going!`; }
+      if (fill > 0.25 && mood !== 'purr' && mood !== 'happy') { setMood('purr'); msgEl.textContent = t('{n} is purring. Keep going!', catP(cat, { n: cat.name })); }
       if (fill >= 1) {
         setMood('happy');
-        msgEl.innerHTML = brush ? `<b>${n}'s coat is soft and shiny!</b>` : `<b>${n} loved that!</b>`;
+        msgEl.innerHTML = brush ? t("<b>{n}'s coat is soft and shiny!</b>", catP(cat)) : t('<b>{n} loved that!</b>', catP(cat));
         burst(stage, stage.clientWidth / 2, stage.clientHeight * 0.3, HEART, 'heart', 6);
         setTimeout(() => finish(true), 1300);
       }
@@ -439,7 +439,7 @@ export function strokeSession({ cat, tool, willing }) {
       s.style.left = `${px}px`; s.style.top = `${py}px`;
       stage.appendChild(s);
       setTimeout(() => s.remove(), 900);
-      msgEl.innerHTML = `<b>Ouch! ${text}</b> ${n} swatted your hand.`;
+      msgEl.innerHTML = t('<b>Ouch! {text}</b> {n} swatted your hand.', catP(cat, { text }));
       setTimeout(() => { if (!finished) setMood(fill > 0.25 ? 'purr' : 'calm'); }, 1000);
     }
   });
@@ -451,13 +451,13 @@ export function strokeSession({ cat, tool, willing }) {
 const MED_TOOL = { 'cough syrup': 'spoon', 'tummy pills': 'pill', 'ear drops': 'drops', 'eye drops': 'drops' };
 export function medicineGame({ cat, meds }) {
   return new Promise((resolve) => {
-    const n = h(cat.name);
     const tool = MED_TOOL[meds.name] || 'spoon';
+    const medName = h(t(meds.name));
     const m = modal(`
-      ${head(`Give ${n} the ${h(meds.name)}`)}
+      ${head(t('Give {n} the {meds}', catP(cat, { meds: medName })))}
       <div class="med-stage"><div class="med-ring"></div><div class="med-cat" style="--s:${cat.size}">${catSVG(cat, 'calm', 'm')}</div><div class="med-tool">${TOOLS[tool]}</div></div>
-      <p class="mg-msg">${n} keeps wriggling. Press <b>Give</b> when ${n}'s face is inside the ring. ${meds.left} dose${meds.left === 1 ? '' : 's'} left in the course.</p>
-      <div class="row-end"><button class="btn primary" data-give>Give ${h(meds.name)}</button></div>`, { cls: 'mg-modal', locked: true });
+      <p class="mg-msg">${t("{n} keeps wriggling. Press <b>Give</b> when {n}'s face is inside the ring. {count} doses left in the course.", catP(cat, { count: meds.left }))}</p>
+      <div class="row-end"><button class="btn primary" data-give>${t('Give {meds}', { meds: medName })}</button></div>`, { cls: 'mg-modal', locked: true });
     const q = (s) => m.querySelector(s);
     const catEl = q('.med-cat'), msgEl = q('.mg-msg'), toolEl = q('.med-tool');
     const speed = 2.8 - (cat.trust / 100) * 1.4;
@@ -490,18 +490,18 @@ export function medicineGame({ cat, meds }) {
         success = true;
         q('[data-give]').disabled = true;
         catEl.innerHTML = catSVG(cat, 'happy', 'm');
-        msgEl.innerHTML = `<b>Gulp!</b> ${n} took the ${h(meds.name)}.`;
+        msgEl.innerHTML = t('<b>Gulp!</b> {n} took the {meds}.', catP(cat, { meds: medName }));
         setTimeout(() => finish(true), 1100);
         return;
       }
       misses++;
       catEl.innerHTML = catSVG(cat, 'hiss', 'm');
       if (misses >= 4) {
-        msgEl.innerHTML = `${n} ran off. Try again in a little while.`;
+        msgEl.innerHTML = t('{n} ran off. Try again in a little while.', catP(cat));
         setTimeout(() => finish(false), 1200);
         return;
       }
-      msgEl.innerHTML = `Missed! ${n} wriggled away. Wait for the right moment.`;
+      msgEl.innerHTML = t('Missed! {n} wriggled away. Wait for the right moment.', catP(cat));
       setTimeout(() => { if (!finished) { catEl.innerHTML = catSVG(cat, 'calm', 'm'); busy = false; } }, 700);
     });
   });
@@ -554,11 +554,12 @@ export function vetTreat(catEl, cat, treat, msgEl) {
     let left = treat.taps;
     const target = document.createElement('button');
     target.className = 'tap-target';
-    target.setAttribute('aria-label', treat.verb);
+    const verb = h(t(treat.verb));
+    target.setAttribute('aria-label', t(treat.verb));
     placeAt(target, fx, SPOTS[treat.target]);
     fx.appendChild(target);
-    const count = () => { msgEl.innerHTML = `<b>${treat.verb}:</b> tap the glowing spot ${left > 1 ? `${left} more times` : 'once more'}.`; };
-    if (left > 1) count(); else msgEl.innerHTML = `<b>${treat.verb}:</b> tap the glowing spot.`;
+    const count = () => { msgEl.innerHTML = t('<b>{verb}:</b> tap the glowing spot {count} more times.', { verb, count: left }); };
+    if (left > 1) count(); else msgEl.innerHTML = t('<b>{verb}:</b> tap the glowing spot.', { verb });
     let busy = false;
     target.addEventListener('click', async () => {
       if (busy) return;
@@ -596,7 +597,7 @@ function rubTreat(fx, cat, treat, msgEl, resolve) {
   sponge.className = 'tool-fly t-sponge follow';
   sponge.innerHTML = TOOLS[treat.tool];
   fx.appendChild(sponge);
-  msgEl.innerHTML = `<b>${treat.verb}:</b> press and scrub all over the cat.`;
+  msgEl.innerHTML = t('<b>{verb}:</b> press and scrub all over the cat.', { verb: h(t(treat.verb)) });
   const pos = (e) => { const r = fx.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = (e) => { down = true; [lx, ly] = pos(e); fx.setPointerCapture?.(e.pointerId); };
   const onUp = () => { down = false; };

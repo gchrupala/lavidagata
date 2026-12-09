@@ -20,21 +20,21 @@
   <div id="app">
     <header id="hud" hidden>
       <div class="hud-left">
-        <div class="hud-day" id="hud-day">Day 1</div>
+        <div class="hud-day" id="hud-day"></div>
         <div class="hud-cat" id="hud-cat"></div>
       </div>
       <div class="hud-right">
-        <button class="hud-owner" id="hud-owner" aria-label="Change your look" title="Change your look"></button>
-        <div class="hud-money" id="hud-money" aria-label="Money"></div>
+        <button class="hud-owner" id="hud-owner" aria-label="Change your look" title="Change your look" data-i18n-attr="aria-label,title"></button>
+        <div class="hud-money" id="hud-money" aria-label="Money" data-i18n-attr="aria-label"></div>
       </div>
     </header>
     <div id="objective" hidden></div>
     <main id="scene"></main>
     <nav id="nav" hidden>
-      <button data-nav="map" id="nav-map"><span class="ico"></span><span>Map</span></button>
-      <button data-nav="missions" id="nav-missions"><span class="ico"></span><span>Missions</span></button>
-      <button data-nav="bag" id="nav-bag"><span class="ico"></span><span>Bag</span></button>
-      <button data-nav="news" id="nav-news"><span class="ico"></span><span>News</span><b class="badge" id="badge" hidden></b></button>
+      <button data-nav="map" id="nav-map"><span class="ico"></span><span data-i18n>Map</span></button>
+      <button data-nav="missions" id="nav-missions"><span class="ico"></span><span data-i18n>Missions</span></button>
+      <button data-nav="bag" id="nav-bag"><span class="ico"></span><span data-i18n>Bag</span></button>
+      <button data-nav="news" id="nav-news"><span class="ico"></span><span data-i18n>News</span><b class="badge" id="badge" hidden></b></button>
     </nav>
     <div id="modal-root"></div>
     <div id="toasts" aria-live="polite"></div>

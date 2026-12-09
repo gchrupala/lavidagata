@@ -1,7 +1,8 @@
 // Game state: creation, persistence and the daily simulation.
 import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
 import { generateShelter, generateCat } from './cats.js';
-import { todayStr, clamp, chance, pick, shuffle, randInt } from './util.js';
+import { todayStr, clamp, chance, pick, pickWeighted, shuffle, randInt, euro } from './util.js';
+import { t, catP } from './i18n.js';
 
 const KEY = 'gameOfCat.save.v1';
 const VERSION = 3;
@@ -55,6 +56,7 @@ export function newState() {
     week: { number: 1, missions: [], progress: {} },
     notifications: [],
     birthdays: [], // cats whose birthday has not been celebrated on screen yet
+    lake: { best: 0, found: [], fishDay: 0, fish: 0, gift: 0 }, // best stone skip, shore finds, fish caught today
     unread: 0,
   };
 }
@@ -100,9 +102,14 @@ function migrate(s) {
     const extra = Math.max(0, s.cats.length - RULES.baseCats);
     s.home.rooms = HOUSE_ROOMS.slice(0, extra).map((r) => r.id);
     s.home.building = null;
-    if (extra) notify(s, `Your house grew to fit all your cats: you now have a ${HOUSE_ROOMS.slice(0, extra).map((r) => r.name.toLowerCase()).join(' and a ')}.`, 'info');
+    if (extra) notify(s, t('Your house grew to fit all your cats: you now have a {rooms}.', { rooms: HOUSE_ROOMS.slice(0, extra).map((r) => t(r.name).toLowerCase()).join(t(' and a ')) }), 'info');
   }
   s.birthdays = s.birthdays || [];
+  // Cats got a sex (Polish grammar needs it). Old cats get one from their name.
+  for (const c of [...s.cats, ...(s.shelter || [])]) {
+    if (!c.sex) c.sex = /a$/i.test(c.name || '') || c.id % 2 ? 'f' : 'm';
+  }
+  s.lake = { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, ...(s.lake || {}) };
   return s;
 }
 
@@ -192,7 +199,7 @@ export function track(s, metric, amount = 1) {
       m.done = true;
       s.money += RULES.missionReward;
       completed.push(def);
-      notify(s, `Mission complete: ${def.text} (+€${RULES.missionReward})`, 'mission');
+      notify(s, t('Mission complete: {mission} (+{money})', { mission: t(def.text), money: euro(RULES.missionReward) }), 'mission');
     }
   }
   return completed;
@@ -211,23 +218,23 @@ export function advanceDay(s) {
       const slots = mealsFor(cat);
       const food = slots.filter((i) => !d.meals.includes(i)).length;
       const water = slots.filter((i) => !d.drinks.includes(i)).length;
-      if (food) { missed.push(`${food} meal${food === 1 ? '' : 's'}`); cat.health -= 4 * food; cat.happiness -= 3 * food; cat.trust -= 1; }
-      if (water) { missed.push(`water ${water} time${water === 1 ? '' : 's'}`); cat.health -= 4 * water; }
-      if (d.played === 0) { missed.push('play time'); cat.happiness -= 15; cat.trust -= 4; }
-      if (missed.length) msgs.push(`${cat.name} missed ${missed.join(', ')} yesterday.`);
+      if (food) { missed.push(t('{count} meals', { count: food })); cat.health -= 4 * food; cat.happiness -= 3 * food; cat.trust -= 1; }
+      if (water) { missed.push(t('water {count} times', { count: water })); cat.health -= 4 * water; }
+      if (d.played === 0) { missed.push(t('play time')); cat.happiness -= 15; cat.trust -= 4; }
+      if (missed.length) msgs.push(t('{n} missed {list} yesterday.', catP(cat, { n: cat.name, list: missed.join(', ') })));
       if (cat.away) {
         // A runaway cat that wasn't found comes home by itself in the night.
         cat.away = null;
         cat.health -= 8; cat.happiness -= 5; cat.trust -= 3;
-        const t = `${cat.name} came home in the night, wet, muddy and hungry.`;
-        msgs.push(t); notify(s, t, 'info');
+        const msg = t('{n} came home in the night, wet, muddy and hungry.', catP(cat, { n: cat.name }));
+        msgs.push(msg); notify(s, msg, 'info');
       }
     }
   }
 
   s.day++;
   s.money += RULES.dailyIncome;
-  msgs.push(`Your job paid €${RULES.dailyIncome}.`);
+  msgs.push(t('Your job paid {money}.', { money: euro(RULES.dailyIncome) }));
 
   for (const cat of s.cats) {
     // Ageing: one year every 30 days.
@@ -235,9 +242,9 @@ export function advanceDay(s) {
     if (cat.ageDays >= RULES.daysPerYear) {
       cat.ageDays = 0;
       cat.ageYears++;
-      const t = `Happy birthday! ${cat.name} is now ${cat.ageYears} year${cat.ageYears === 1 ? '' : 's'} old.`;
-      msgs.push(t);
-      notify(s, t, 'birthday');
+      const msg = t('Happy birthday! {n} is now {count} years old.', catP(cat, { n: cat.name, count: cat.ageYears }));
+      msgs.push(msg);
+      notify(s, msg, 'birthday');
       s.birthdays.push({ id: cat.id, age: cat.ageYears });
     }
     if (cat.bandage) cat.bandage--;
@@ -250,7 +257,7 @@ export function advanceDay(s) {
     s.home.waterBowl = 0;
     if (s.home.litter >= RULES.litterUses) {
       for (const cat of s.cats) cat.happiness = clamp(cat.happiness - 4, 0, 100);
-      msgs.push('The litter box is dirty. The cats are not happy about it.');
+      msgs.push(t('The litter box is dirty. The cats are not happy about it.'));
     }
   }
   s.clock = CLOCK.start;
@@ -260,15 +267,15 @@ export function advanceDay(s) {
     const used = new Set([...s.shelter, ...s.cats].map((c) => c.name).filter(Boolean));
     s.shelter.push(generateCat(used));
     s.lastRestock = s.day;
-    if (s.phase === 'free') msgs.push('A new cat has arrived at the cat asylum.');
+    if (s.phase === 'free') msgs.push(t('A new cat has arrived at the cat asylum.'));
   }
 
   // A new list of missions every week.
   const weekNo = Math.floor((s.day - 1) / 7) + 1;
   if (s.phase === 'free' && weekNo !== s.week.number) {
     startWeek(s, weekNo);
-    msgs.push('A new week: your mission list has been updated.');
-    notify(s, `Week ${weekNo}: new missions are available.`, 'mission');
+    msgs.push(t('A new week: your mission list has been updated.'));
+    notify(s, t('Week {week}: new missions are available.', { week: weekNo }), 'mission');
   }
 
   for (const cat of s.cats) {
@@ -282,7 +289,8 @@ export function advanceDay(s) {
 // One night for one cat: sickness, medicine and the vet schedule.
 function catNight(s, cat) {
   const msgs = [];
-  const n = cat.name;
+  // Messages are escaped when shown, so they use the raw name.
+  const p = (extra) => catP(cat, { n: cat.name, ...extra });
 
   if (cat.meds) {
     // Medicine has to be given every day until the course is finished.
@@ -291,9 +299,9 @@ function catNight(s, cat) {
         const id = cat.meds.illness;
         cat.meds = null;
         makeSick(s, cat, id);
-        const t = `${n} missed their ${ILLNESSES[id].meds?.name || 'medicine'} and is sick again.`;
-        msgs.push(t); notify(s, t, 'sick');
-      } else msgs.push(`Don't forget ${n}'s ${cat.meds.name} today.`);
+        const msg = t('{n} missed their {meds} and is sick again.', p({ meds: t(ILLNESSES[id].meds?.name || 'medicine') }));
+        msgs.push(msg); notify(s, msg, 'sick');
+      } else msgs.push(t("Don't forget {n}'s {meds} today.", p({ meds: t(cat.meds.name) })));
     }
   }
 
@@ -311,13 +319,13 @@ function catNight(s, cat) {
       cat.sick = null; cat.sickDays = 0; cat.health = 45; cat.trust -= 5;
       if (ill.meds) cat.meds = { illness: id, name: ill.meds.name, left: ill.meds.doses };
       if (ill.bandage) cat.bandage = ill.bandage;
-      const t = `Emergency! ${n} collapsed in the night from ${ill.name}. The vet treated ${n} and sent a bill of €${bill}.`;
-      msgs.push(t); notify(s, t, 'sick');
+      const msg = t('Emergency! {n} collapsed in the night from {ill}. The vet treated {n} and sent a bill of {money}.', p({ ill: t(ill.name, p()), money: euro(bill) }));
+      msgs.push(msg); notify(s, msg, 'sick');
     } else if (cat.sickDays >= 2) {
-      const t = `${n} is very sick with ${ill.name} and can't get up. Go to the vet now!`;
-      msgs.push(t); notify(s, t, 'sick');
+      const msg = t("{n} is very sick with {ill} and can't get up. Go to the vet now!", p({ ill: t(ill.name, p()) }));
+      msgs.push(msg); notify(s, msg, 'sick');
     } else {
-      msgs.push(`${n} still ${ill.hint}. Take ${n} to the vet.`);
+      msgs.push(t('{n} still {hint}. Take {n} to the vet.', p({ hint: t(ill.hint, p()) })));
     }
   } else if (!cat.meds) {
     const risk = { low: 0.03, medium: 0.07, high: 0.12 }[cat.hidden.sickRisk];
@@ -325,32 +333,32 @@ function catNight(s, cat) {
     if (chance(risk + neglect)) {
       const id = pick(RANDOM_ILLNESSES);
       makeSick(s, cat, id);
-      const t = `${n} seems unwell: ${n} ${ILLNESSES[id].hint}. Take ${n} to the vet.`;
-      msgs.push(t); notify(s, t, 'sick');
+      const msg = t('{n} seems unwell: {n} {hint}. Take {n} to the vet.', p({ hint: t(ILLNESSES[id].hint, p()) }));
+      msgs.push(msg); notify(s, msg, 'sick');
     }
   }
 
   // Vet schedule: every 15 days.
   if (cat.nextVetDay) {
     const left = cat.nextVetDay - s.day;
-    if (left === 1) { const t = `Reminder: ${n}'s vet check-up is tomorrow (day ${cat.nextVetDay}).`; msgs.push(t); notify(s, t, 'vet'); }
-    else if (left === 0) { const t = `${n}'s vet check-up is due today.`; msgs.push(t); notify(s, t, 'vet'); }
-    else if (left < 0) { cat.health -= 3; const t = `${n}'s vet check-up is ${-left} day${left === -1 ? '' : 's'} overdue.`; msgs.push(t); notify(s, t, 'vet'); }
+    if (left === 1) { const msg = t("Reminder: {n}'s vet check-up is tomorrow (day {day}).", p({ day: cat.nextVetDay })); msgs.push(msg); notify(s, msg, 'vet'); }
+    else if (left === 0) { const msg = t("{n}'s vet check-up is due today.", p()); msgs.push(msg); notify(s, msg, 'vet'); }
+    else if (left < 0) { cat.health -= 3; const msg = t("{n}'s vet check-up is {count} days overdue.", p({ count: -left })); msgs.push(msg); notify(s, msg, 'vet'); }
   } else if (!cat.vetDone) {
-    const t = `${n} still needs a first check-up at the vet.`; msgs.push(t);
+    const msg = t('{n} still needs a first check-up at the vet.', p()); msgs.push(msg);
   }
 
   cat.health = clamp(cat.health, 5, 100);
   cat.happiness = clamp(cat.happiness, 0, 100);
   cat.trust = clamp(cat.trust, 0, 100);
-  if (cat.health < 30 && !cat.sick) msgs.push(`${n} is very weak. Care for them and visit the vet.`);
+  if (cat.health < 30 && !cat.sick) msgs.push(t('{n} is very weak. Care for them and visit the vet.', p()));
   return msgs;
 }
 
 // A runaway cat goes to the lake and gets busy there.
 export function runAway(s, cat) {
   cat.daily.escaped = true;
-  cat.away = { place: 'lake', activity: pick(Object.keys(LAKE_ACTIVITIES)), since: s.clock };
+  cat.away = { place: 'lake', activity: pickWeighted(Object.entries(LAKE_ACTIVITIES)), since: s.clock };
 }
 
 export function adoptCat(s, cat, name) {

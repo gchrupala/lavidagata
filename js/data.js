@@ -44,12 +44,9 @@ export const TIME_COST = { feed: 10, water: 5, play: 20, pet: 10, brush: 10, tea
 export const ESCAPE = { shy: 0.22, brave: 0.25, aggressive: 0.25, curious: 0.1, playful: 0.07, sweet: 0.04, lazy: 0.03 };
 
 // What a runaway cat is up to at the lake.
-export const LAKE_ACTIVITIES = {
-  fish: { text: 'is crouching at the water, hunting for fish', line: '*swipe!*' },
-  duck: { text: 'is stalking a duck along the shore', line: '*wiggle wiggle*' },
-  frog: { text: 'is chasing a frog in the reeds', line: 'ribbit?' },
-  dock: { text: 'is sitting at the end of the jetty, watching the fish', line: '*chatters*' },
-};
+// What a runaway cat gets up to at the lake, with how often it happens. The
+// texts are in js/lake.js.
+export const LAKE_ACTIVITIES = { fish: 3, duck: 3, frog: 2, dock: 2, butterfly: 2, tree: 2, log: 1, boat: 2 };
 
 // The player's look. The default is a girl; the Bag lets you change it.
 export const OWNER_DEFAULT = {
@@ -272,6 +269,9 @@ export const MISSIONS = [
   { id: 'explore5', text: 'Let your cat explore 5 different things in the house', metric: 'explores', target: 5 },
   { id: 'show3',   text: 'Show off a trick 3 times',                metric: 'shows',     target: 3 },
   { id: 'trick1',  text: 'Teach a cat one new trick',               metric: 'tricks',    target: 1 },
+  { id: 'fish2',   text: 'Catch 2 fish at the lake',                metric: 'fish',      target: 2 },
+  { id: 'finds3',  text: 'Find 3 treasures on the lake shore',      metric: 'treasures', target: 3 },
+  { id: 'skip5',   text: 'Make a stone skip 5 times or more',       metric: 'bigSkips',  target: 1 },
 ];
 
 // The first week always uses the three missions from the design document.

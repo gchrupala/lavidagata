@@ -1,0 +1,168 @@
+// Polish translations for the lake (js/lake.js), keyed by the English text.
+import { pn, sx } from './grammar.js';
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const skips = (n) => pn(n, 'odbicie', 'odbicia', 'odbić');
+
+export default {
+  Lake: 'Jezioro',
+
+  // What a runaway cat is doing.
+  '{n} is crouching at the water, hunting for fish.': '{n} czai się przy wodzie i poluje na ryby.',
+  '{n} is stalking a duck along the shore.': '{n} skrada się za kaczką wzdłuż brzegu.',
+  '{n} is chasing a frog in the reeds.': '{n} goni żabę w trzcinach.',
+  '{n} is sitting at the end of the jetty, watching the fish.': '{n} siedzi na końcu pomostu i wpatruje się w ryby.',
+  '{n} is chasing butterflies in the long grass.': '{n} łapie motyle w wysokiej trawie.',
+  '{n} has climbed the willow tree and is watching the birds.': (p) => `${p.n} ${sx(p, 'wdrapała', 'wdrapał')} się na wierzbę i podgląda ptaki.`,
+  '{n} is balancing on a floating log, and the log is drifting away!': '{n} balansuje na pływającej kłodzie, a kłoda odpływa od brzegu!',
+  '{n} is snoozing in an old rowing boat on the shore.': '{n} drzemie w starej łódce na brzegu.',
+  '*swipe!*': '*łap!*',
+  '*wiggle wiggle*': '*kręci kuperkiem*',
+  'ribbit?': 'kum kum?',
+  '*chatters*': '*ke-ke-ke*',
+  '*pounce!*': '*hops!*',
+  '*chirp chirp*': '*ćwir ćwir*',
+  '*wobble*': '*chwiej, chwiej*',
+
+  // Treasures and catches.
+  'a spiral shell': 'spiralna muszelka',
+  'a smooth pebble': 'gładki kamyk',
+  'a heart-shaped stone': 'kamień w kształcie serca',
+  'a duck feather': 'kacze pióro',
+  'a pine cone': 'szyszka',
+  'a piece of green glass, worn smooth by the water': 'zielone szkiełko wygładzone przez wodę',
+  'an old coin': 'stara moneta',
+  'a little toy boat': 'mała zabawkowa łódka',
+  'a lost toy mouse': 'zgubiona myszka-zabawka',
+  'a message in a bottle': 'list w butelce',
+  'a rusty key': 'zardzewiały klucz',
+  'an empty snail shell': 'pusta skorupka ślimaka',
+  'a little roach': 'mała płotka',
+  'a striped perch': 'pręgowany okoń',
+  'a big golden carp': 'duży złoty karp',
+  'a huge pike': 'ogromny szczupak',
+  'an old boot': 'stary but',
+  'a clump of waterweed': 'kłąb wodorostów',
+
+  'Ahoy! Whoever finds this: give your cat an extra cuddle today. — Captain Whiskers': 'Ahoj! Kto znajdzie ten list, niech dziś mocno przytuli swojego kota. — Kapitan Wąsik',
+  'The fish bite best in the evening. Shh, don\'t tell the heron.': 'Ryby najlepiej biorą wieczorem. Ćśś, nie mów czapli.',
+  'I am a duck. I cannot write. — The Duck': 'Jestem kaczką. Nie umiem pisać. — Kaczka',
+  'Roses are red, the lake is blue, my cat ate my homework, so this note is for you.': 'Płynie butelka, płynie po wodzie – kto ją wyłowi, niech kota pogłaszcze w nagrodzie!',
+  'If you find a rusty key on this shore, it opens nothing. I tried everything.': 'Jeśli znajdziesz na brzegu zardzewiały klucz: on niczego nie otwiera. Sprawdzałem wszystko.',
+  'Day 12 on the island. The frogs have made me their king. Send more crackers.': 'Dzień 12 na wyspie. Żaby obwołały mnie swoim królem. Przyślijcie więcej krakersów.',
+
+  // A calm visit.
+  'Morning mist hangs over the lake. The ducks are just waking up.': 'Nad jeziorem unosi się poranna mgła. Kaczki dopiero się budzą.',
+  'The lake glitters in the sun. Ducks paddle by, and now and then a fish jumps.': 'Jezioro lśni w słońcu. Kaczki pływają, a od czasu do czasu wyskakuje ryba.',
+  'The sun is going down and the water glows orange. The fish are hungry now.': 'Słońce zachodzi, a woda świeci na pomarańczowo. Ryby są teraz głodne.',
+  'It is getting dark. Fireflies blink over the reeds and the frogs are singing.': 'Robi się ciemno. Nad trzcinami migają świetliki, a żaby śpiewają.',
+  'None of your cats is here, so the lake is all yours.': 'Żadnego z twoich kotów tu nie ma, więc jezioro jest całe twoje.',
+  'A summer shower! The ducks don\'t mind at all.': 'Letni deszczyk! Kaczkom wcale to nie przeszkadza.',
+  'The rain stopped, and look: a rainbow over the lake!': 'Deszcz ustał, a nad jeziorem – patrz – tęcza!',
+  'Quack!': 'Kwa!',
+  'Quack quack!': 'Kwa kwa!',
+  'Peep peep!': 'Pi pi!',
+  'Ribbit!': 'Kum kum!',
+  'Kraak!': 'Kraa!',
+  'Hiss!': 'Sss!',
+  'Hello there!': 'Dzień dobry!',
+  'For your cats!': 'Dla twoich kotów!',
+  'The fisherman waves and tosses you a fish for your cats. It goes in the treat jar (+1 treat).': 'Rybak macha ręką i rzuca ci rybkę dla kotów. Trafia do słoika z przysmakami (+1 przysmak).',
+  'Skip stones': 'Puszczaj kaczki',
+  'Go fishing': 'Łów ryby',
+  'Feed the ducks': 'Nakarm kaczki',
+  'Tap the animals. Keep an eye on the shore, too: sometimes something glitters there.': 'Stukaj w zwierzęta. Rozglądaj się też po brzegu: czasem coś tam błyszczy.',
+  'Back to the map': 'Wróć do mapy',
+  'Something glitters': 'Coś błyszczy',
+  'Treasures {k}/{all}': 'Skarby {k}/{all}',
+
+  // Skipping stones.
+  'Throw when the marker is in the green: the better the throw, the more times the stone skips.': 'Rzucaj, gdy znacznik jest na zielonym polu: im lepszy rzut, tym więcej razy kamień odbije się od wody.',
+  'Throw!': 'Rzuć!',
+  Done: 'Gotowe',
+  'Your record: {count} skips': (p) => `Twój rekord: ${skips(p.count)}`,
+  'Plop! The stone sank straight away.': 'Plum! Kamień od razu poszedł na dno.',
+  'New record: {count} skips!': (p) => `Nowy rekord: ${skips(p.count)}!`,
+  '{count} skips!': (p) => `${cap(skips(p.count))}!`,
+  'Your stone skipping record: {count} skips.': (p) => `Twój rekord w puszczaniu kaczek: ${skips(p.count)}.`,
+
+  // Fishing.
+  'The fish have stopped biting for today. Come back tomorrow!': 'Ryby na dziś przestały brać. Przyjdź jutro!',
+  'Wait for the float to be pulled right under, then reel in! If you pull while a fish is only nibbling, it gets away.': 'Poczekaj, aż spławik całkiem zniknie pod wodą, i wtedy zwijaj żyłkę! Jeśli pociągniesz, gdy ryba tylko skubie, ucieknie.',
+  'Reel in!': 'Zwijaj!',
+  'Cast again': 'Zarzuć jeszcze raz',
+  'Stop fishing': 'Koniec łowienia',
+  'Fish left today: {count}': 'Ryb na dziś zostało: {count}',
+  'Swish! The float lands on the water. Now wait…': 'Świst! Spławik ląduje na wodzie. Teraz czekaj…',
+  'Something is nibbling…': 'Coś skubie…',
+  'It\'s biting!': 'Bierze!',
+  'Too slow! The fish nibbled off the bait and swam away.': 'Za wolno! Ryba zjadła przynętę i odpłynęła.',
+  'That was the last fish for today.': 'To była ostatnia ryba na dziś.',
+  'Too early! The fish got scared and swam off.': 'Za wcześnie! Ryba się wystraszyła i odpłynęła.',
+  'You caught {fish}! It goes in the treat jar for your cats (+1 treat).': (p) => `Jest! ${cap(p.fish)}! Ryba trafia do słoika z przysmakami dla kotów (+1 przysmak).`,
+  'Something heavy… a message in a bottle!': 'Coś ciężkiego… list w butelce!',
+  'Oh no, an old boot! No fish in it, either.': 'O nie, stary but! I nawet nie ma w nim ryby.',
+  'Just a clump of slimy waterweed. Yuck!': 'Tylko kłąb oślizgłych wodorostów. Fuj!',
+
+  // Ducks.
+  'The ducks come paddling over and gobble up the crumbs. Quack quack!': 'Kaczki podpływają i zajadają okruszki. Kwa kwa!',
+  'A whole duck family hurries over for the bread, ducklings and all.': 'Cała kacza rodzina pędzi po chlebek, razem z kaczątkami.',
+  'Splash! The ducks race each other for the biggest crumb.': 'Plusk! Kaczki ścigają się o największy okruszek.',
+
+  // Treasures.
+  'It is worth {price}!': 'Jest warta {price}!',
+  'Your cats will love it.': 'Twoje koty będą zachwycone.',
+  'New treasure: {thing}!': (p) => `Nowy skarb: ${p.thing}!`,
+  'Another one: {thing}. You already have one in your collection.': (p) => `Znowu: ${p.thing}. To już masz w kolekcji.`,
+  'You found every treasure at the lake! The lake keeper gave you €100 for your collection.': 'Wszystkie skarby jeziora są już w twojej kolekcji! Strażnik jeziora daje ci za nią 100 €.',
+  'Lake treasures': 'Skarby jeziora',
+  'Things found on the shore and in the water: {k} of {all}.': 'Rzeczy znalezione na brzegu i w wodzie: {k} z {all}.',
+  Close: 'Zamknij',
+
+  // Rescue.
+  'There\'s {n}!': 'Jest {n}!',
+  Distance: 'Odległość',
+  'Hold to sneak closer': 'Przytrzymaj, by się podkraść',
+  'Call {n}': 'Zawołaj: {n}',
+  'Shake the treats ({count})': 'Potrząśnij przysmakami ({count})',
+  'Hold the button to sneak up while {n} is busy. When {n} pricks up the ears, let go and freeze! You can also try calling {n} or shaking the treat bag.': (p) => `Przytrzymaj przycisk, żeby się podkradać, kiedy ${p.n} jest ${sx(p, 'zajęta', 'zajęty')}. Gdy ${p.n} nastawi uszy, puść i zamrzyj! Możesz też spróbować zawołać kota albo potrząsnąć torebką z przysmakami.`,
+  'Hold the button to sneak up while {n} is busy. When {n} pricks up the ears, let go and freeze! You can also try calling {n}.': (p) => `Przytrzymaj przycisk, żeby się podkradać, kiedy ${p.n} jest ${sx(p, 'zajęta', 'zajęty')}. Gdy ${p.n} nastawi uszy, puść i zamrzyj! Możesz też spróbować zawołać kota.`,
+  'Mrrrow!': 'Miaaau!',
+  'Mrrp!': 'Mrrr!',
+  '{n} saw you creeping up and jumped away! Freeze when {n} pricks up the ears.': (p) => `${p.n} ${sx(p, 'zauważyła', 'zauważył')}, że się skradasz, i ${sx(p, 'odskoczyła', 'odskoczył')}! Zamrzyj, kiedy ${p.n} nastawia uszy.`,
+  '{n} was found at the lake and is coming home.': (p) => `${p.n} ${sx(p, 'odnalazła', 'odnalazł')} się nad jeziorem i wraca do domu.`,
+  '{n} came running to you!': (p) => `${p.n} ${sx(p, 'przybiegła', 'przybiegł')} prosto do ciebie!`,
+  'You scooped {n} up!': (p) => `Hop! ${p.n} jest już w twoich ramionach!`,
+  '{n} jumped down from the willow right into your arms!': (p) => `${p.n} ${sx(p, 'zeskoczyła', 'zeskoczył')} z wierzby prosto w twoje ramiona!`,
+  'The log bumped into the shore just in time.': 'Kłoda w ostatniej chwili przybiła do brzegu.',
+  '{n} was so sleepy that {n} hardly noticed.': (p) => `${p.n} ${sx(p, 'była', 'był')} tak ${sx(p, 'zaspana', 'zaspany')}, że prawie nic nie ${sx(p, 'zauważyła', 'zauważył')}.`,
+  '{n} even caught a little fish. So proud!': (p) => `${p.n} ${sx(p, 'złowiła', 'złowił')} nawet małą rybkę. Ale ${sx(p, 'dumna', 'dumny')}!`,
+  'Take {n} home': (p) => `Zabierz ${sx(p, 'ją', 'go')} do domu`,
+  '{n} is fast asleep and doesn\'t hear you. Sneak up quietly instead.': '{n} śpi jak kamień i nic nie słyszy. Lepiej podkradnij się po cichu.',
+  '{n} flicks an ear and ignores you.': '{n} strzyże uchem i nie zwraca na ciebie uwagi.',
+  '{n} doesn\'t trust you enough yet to come when called.': '{n} jeszcze za mało ci ufa, żeby przyjść na zawołanie.',
+  'Try again in a moment.': 'Spróbuj za chwilę.',
+  '*rattle rattle* {n} hears the treats…': '*grzech, grzech* {n} słyszy przysmaki…',
+  '{n} looks… but the lake is more interesting.': '{n} patrzy… ale jezioro jest ciekawsze.',
+  'Woof woof!': 'Hau hau!',
+  'A dog ran past barking! {n} got a fright and jumped back.': (p) => `Obok przebiegł szczekający pies! ${p.n} się ${sx(p, 'przestraszyła', 'przestraszył')} i ${sx(p, 'odskoczyła', 'odskoczył')}.`,
+  'The ducks start a noisy squabble and {n} can\'t take their eyes off them. Sneak closer now!': 'Kaczki zaczynają głośną kłótnię, a {n} nie może oderwać od nich wzroku. Teraz się podkradnij!',
+  'Here, kitty!': 'Masz, kiciu!',
+  '*munch munch*': '*mniam mniam*',
+  'A fisherman tossed {n} a little fish. {n} is busy munching. Quick, sneak closer!': 'Rybak rzucił rybkę, a {n} zajada ją ze smakiem. Szybko, podkradnij się!',
+  'The log is drifting further out. Hurry!': 'Kłoda odpływa coraz dalej. Pospiesz się!',
+
+  // Missions.
+  'Catch 2 fish at the lake': 'Złów 2 ryby w jeziorze',
+  'Find 3 treasures on the lake shore': 'Znajdź 3 skarby nad jeziorem',
+  'Make a stone skip 5 times or more': 'Puść kaczkę, która odbije się od wody 5 razy lub więcej',
+};
+
+// English entries that need plurals.
+const skipsEn = (n) => (n === 1 ? '1 skip' : `${n} skips`);
+export const EN = {
+  'Your record: {count} skips': (p) => `Your record: ${skipsEn(p.count)}`,
+  'New record: {count} skips!': (p) => `New record: ${skipsEn(p.count)}!`,
+  '{count} skips!': (p) => `${skipsEn(p.count)}!`,
+  'Your stone skipping record: {count} skips.': (p) => `Your stone skipping record: ${skipsEn(p.count)}.`,
+};

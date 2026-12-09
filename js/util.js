@@ -1,3 +1,5 @@
+import { t, locale } from './i18n.js';
+
 export const rand = (min, max) => min + Math.random() * (max - min);
 export const randInt = (min, max) => Math.floor(rand(min, max + 1));
 export const chance = (p) => Math.random() < p;
@@ -21,7 +23,7 @@ export const pickWeighted = (entries) => {
   return entries[entries.length - 1][0];
 };
 
-export const euro = (n) => `€${Math.round(n).toLocaleString('en-US')}`;
+export const euro = (n) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
 
 export const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +43,6 @@ export const daysBetween = (a, b) => {
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const listJoin = (arr) =>
-  arr.length <= 1 ? arr.join('') : `${arr.slice(0, -1).join(', ')} and ${arr[arr.length - 1]}`;
+  arr.length <= 1 ? arr.join('') : `${arr.slice(0, -1).join(', ')} ${t('and')} ${arr[arr.length - 1]}`;
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
