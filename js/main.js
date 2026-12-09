@@ -125,7 +125,7 @@ function catchUpRealDays() {
 // ---------------------------------------------------------------------------
 // Scene switching and chrome (HUD, nav, objective)
 // ---------------------------------------------------------------------------
-const SCENES = { asylum: renderAsylum, map: renderMap, vet: renderVet, shop: renderShop, home: renderHome, lake: () => renderLake({ S, go, carryHome }) };
+const SCENES = { asylum: renderAsylum, map: renderMap, vet: renderVet, shop: renderShop, home: renderHome, lake: () => renderLake({ S, go, carryHome, updateChrome }) };
 
 function go(name) {
   runCleanup();
@@ -521,7 +521,6 @@ function renderVet() {
   });
   const panel = $('#vet-panel');
   panel.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
-  const n = h(cat.name);
   if (!cat.sick && cat.lastVetDay === S.day) {
     panel.innerHTML = `<p class="speech">${t('{n} already had a check-up today and is healthy. Come back on <b>day {day}</b>, or straight away if {n} gets sick.', catP(cat, { day: cat.nextVetDay }))}</p>
       <div class="row-end"><button class="btn primary" data-go="map">${t('Open map')}</button></div>`;
@@ -537,7 +536,6 @@ function examStage(cat, panel, greet) {
   const used = new Set();
   const findings = [];
   let busy = false;
-  const n = h(cat.name);
   const draw = (speech) => {
     panel.innerHTML = `<p class="speech">${speech}</p>
       <div class="tool-tray">${Object.entries(VET_TOOLS).map(([k, tool]) => `<button class="tool ${used.has(k) ? 'used' : ''}" data-tool="${k}" ${busy ? 'disabled' : ''}>${TOOLS[k]}<span>${t(tool.verb)}</span></button>`).join('')}</div>
@@ -575,7 +573,6 @@ function examStage(cat, panel, greet) {
 }
 
 async function treatStage(cat, panel, ill) {
-  const n = h(cat.name);
   const id = cat.sick;
   panel.innerHTML = `<p class="speech">${t(ill.treat.verb)}. ${t('Go ahead, {n} trusts you!', catP(cat))}</p><p class="treat-msg"></p>`;
   const catEl = $('.exam-cat');
@@ -1029,7 +1026,7 @@ function renderHome() {
     const x = isNew ? SPOT.door : SPOT.toys - 120 + i * 170;
     const a = new Actor(c, x);
     actors.push(a);
-    if (isNew) later(500, () => { a.investigate(at(0, 420)); a.say(t('mrrp?')); later(2200, () => a.say(t('*sniff sniff*'))); });
+    if (isNew) later(500, () => { a.investigate(at(0, 420)); a.say(t('mrrp?')); later(2200, () => a.say(t('*sniff sniff* (exploring)'))); });
   });
   arriving = null;
   renderHomePanel();
@@ -1214,7 +1211,6 @@ function wantChance(cat, trait) {
 function letCatInteract(key, spec) {
   const cat = cur();
   const a = curActor();
-  const n = h(cat.name);
   if (cat.away) return toast(t("{n} isn't home: {n} ran off to the lake.", catP(cat)), 'warn');
   if (!a) return;
   if (annoy(cat, 5)) return;
@@ -1274,7 +1270,6 @@ function renderHomePanel() {
   const panel = $('#home-panel');
   if (!panel) return;
   const cat = cur();
-  const n = h(cat.name);
   let html = '';
 
   if (S.bag.length) {
@@ -1352,7 +1347,6 @@ const actBtn = (k, label, hot = false) => `<button class="btn act ${hot ? 'due' 
 // Where the selected cat is with today's meals.
 function mealLine(cat) {
   if (cat.away) return '';
-  const n = h(cat.name);
   const i = mealAt(S.clock);
   const nx = nextMeal(S.clock);
   const slots = mealsFor(cat);
@@ -1910,7 +1904,6 @@ function owner(x, pose = 'stand', ms = 1600) {
 // ---- meal times -------------------------------------------------------------
 // Returns true (and shows why) if the cat can't have food or water right now.
 function mealRefused(cat, kind) {
-  const n = h(cat.name);
   const i = mealAt(S.clock);
   const nx = nextMeal(S.clock);
   const p = catP(cat);
@@ -1952,7 +1945,6 @@ function annoy(cat, amount) {
   const a = actorOf(cat.id);
   a?.el.classList.toggle('annoyed', v >= 40);
   if (amount <= 0) return false;
-  const n = h(cat.name);
   if (v >= 100) {
     annoyance.set(cat.id, { v: 75, t: Date.now() });
     if (a) { a.setMood('hiss'); a.say(t('HSSS!')); a.busy(9000); later(700, () => a.hide()); }
@@ -2055,7 +2047,6 @@ const ACTIONS = {
   async play() {
     const cat = cur();
     const a = curActor();
-    const n = h(cat.name);
     if (!S.home.toys.length) return toast(t('Put a toy down first. You can buy toys at the supermarket.'), 'warn');
     if (cat.sick) { a?.symptom(); return toast(t('{n} is too sick to play. Take {n} to the vet.', catP(cat)), 'warn'); }
     const { catches } = await playSession({ cat, toys: S.home.toys.filter((id, i, arr) => arr.indexOf(id) === i), willing: willing(cat, 'play') });
@@ -2077,7 +2068,6 @@ const ACTIONS = {
   async pet() {
     const cat = cur();
     const a = curActor();
-    const n = h(cat.name);
     const { done, fill, swats } = await strokeSession({ cat, tool: 'hand', willing: willing(cat, 'pet') });
     if (fill > 0.3) {
       cat.happiness = clamp(cat.happiness + Math.round(fill * 6), 0, 100);
@@ -2130,7 +2120,6 @@ const ACTIONS = {
   catnip() {
     const cat = cur();
     const a = curActor();
-    const n = h(cat.name);
     if (!S.pantry.catnip || !a) return;
     if (cat.daily.catnip) return toast(t("{n} had catnip today already. Too much isn't good.", catP(cat)));
     if (cat.sick) return toast(t('{n} is too sick for catnip.', catP(cat)), 'warn');
@@ -2168,7 +2157,6 @@ const ACTIONS = {
 
   teach() {
     const cat = cur();
-    const n = h(cat.name);
     const left = TRICKS.filter((tr) => !cat.tricks.includes(tr.name));
     if (!left.length) return toast(t('{n} already knows every trick!', catP(cat)));
     if (cat.sick) return toast(t('{n} is too sick to learn tricks. Visit the vet first.', catP(cat)), 'warn');
@@ -2211,7 +2199,6 @@ const ACTIONS = {
   show() {
     const cat = cur();
     const a = curActor();
-    const n = h(cat.name);
     if (!cat.tricks.length || !a) return;
     if (cat.sick) return toast(t('{n} is too sick to do tricks.', catP(cat)), 'warn');
     const m = modal(`<h2>${t('Which trick should {n} do?', catP(cat))}</h2><div class="trick-grid">${cat.tricks.map((x) => `<button class="btn" data-show="${h(x)}">${h(t(x))}</button>`).join('')}</div>
@@ -2259,7 +2246,6 @@ const ACTIONS = {
 
   walk() {
     const cat = cur();
-    const n = h(cat.name);
     if (cat.daily.walked) return toast(t('You already went for a walk with {n} today.', catP(cat)));
     if (cat.sick) return toast(t('{n} is too sick for a walk.', catP(cat)), 'warn');
     const a = curActor();
@@ -2406,7 +2392,6 @@ function doFeed(id) {
   const cat = cur();
   const a = curActor();
   const it = itemById(id);
-  const n = h(cat.name);
   pour('food', it.color);
   owner(SPOT.foodBowl - 70, 'reach', 1700);
   if ((cat.badFoods || []).includes(id)) {
@@ -2527,8 +2512,8 @@ function showMissions() {
   const wk = S.week;
   const start = (wk.number - 1) * 7 + 1;
   modal(`
-    <h2>Week ${wk.number} missions</h2>
-    <p class="small muted">Days ${start} to ${start + 6}. Each mission pays €${RULES.missionReward}. A new list arrives every week.</p>
+    <h2>${t('Week {week} missions', { week: wk.number })}</h2>
+    <p class="small muted">${t('Days {from} to {to}. Each mission pays {money}. A new list arrives every week.', { from: start, to: start + 6, money: euro(RULES.missionReward) })}</p>
     <ul class="missions">${wk.missions.map((m) => {
       const def = missionDef(m.id);
       const prog = Math.min(wk.progress[def.metric] || 0, def.target);
@@ -2536,14 +2521,14 @@ function showMissions() {
       const needsBrush = def.metric === 'brushes' && !S.owned.brush;
       const needsTreats = def.metric === 'treats' && !S.pantry.treats;
       return `<li class="${m.done ? 'done' : ''}">
-        <div class="m-head">${m.done ? ICONS.check : ICONS.star}<span>${h(def.text)}</span><b>${prog}/${def.target}</b></div>
+        <div class="m-head">${m.done ? ICONS.check : ICONS.star}<span>${h(t(def.text))}</span><b>${prog}/${def.target}</b></div>
         <div class="bar"><i style="width:${(prog / def.target) * 100}%"></i></div>
-        ${needsHarness ? '<small>Needs a harness &amp; leash from the supermarket.</small>' : ''}
-        ${needsBrush ? '<small>Needs a grooming brush from the supermarket.</small>' : ''}
-        ${needsTreats ? '<small>Needs treats from the supermarket.</small>' : ''}
+        ${needsHarness ? `<small>${t('Needs a harness &amp; leash from the supermarket.')}</small>` : ''}
+        ${needsBrush ? `<small>${t('Needs a grooming brush from the supermarket.')}</small>` : ''}
+        ${needsTreats ? `<small>${t('Needs treats from the supermarket.')}</small>` : ''}
       </li>`;
     }).join('')}</ul>
-    <div class="row-end"><button class="btn primary" data-close>Close</button></div>`);
+    <div class="row-end"><button class="btn primary" data-close>${t('Close')}</button></div>`);
 }
 
 function catCard(cat) {
@@ -2551,15 +2536,15 @@ function catCard(cat) {
   return `<div class="cat-card">
       <div class="cat-card-art">${catSVG(cat, cat.sick ? 'sick' : 'calm', `b${cat.id}`)}</div>
       <dl>
-        <dt>Name</dt><dd>${h(cat.name)}</dd>
-        <dt>Age</dt><dd>${ageLabel(cat)} · next birthday in ${daysToBirthday} day${daysToBirthday === 1 ? '' : 's'}</dd>
-        <dt>Race</dt><dd>${raceLabel(cat)}</dd>
-        <dt>Personality</dt><dd>${PERSONALITIES[cat.personality].label}</dd>
-        ${cat.sick ? `<dt>Health</dt><dd class="sick-tag">Sick: ${h(ILLNESSES[cat.sick].hint)}</dd>` : ''}
-        ${cat.vetDone ? `<dt>Scars</dt><dd>${cat.hidden.scars ? h(cat.hidden.scars) : 'None'}</dd>
-        <dt>Sick risk</dt><dd>${cap(cat.hidden.sickRisk)}</dd>
-        <dt>Next vet visit</dt><dd>Day ${cat.nextVetDay}</dd>` : '<dt>Vet</dt><dd>Not examined yet</dd>'}
-        <dt>Tricks</dt><dd>${cat.tricks.length ? listJoin(cat.tricks) : 'None yet'}</dd>
+        <dt>${t('Name')}</dt><dd>${h(cat.name)} <span class="sex" title="${t(cat.sex === 'f' ? 'Female' : 'Male')}">${cat.sex === 'f' ? '♀' : '♂'}</span></dd>
+        <dt>${t('Age')}</dt><dd>${ageLabel(cat)} · ${t('next birthday in {count} days', { count: daysToBirthday })}</dd>
+        <dt>${t('Race')}</dt><dd>${raceLabel(cat)}</dd>
+        <dt>${t('Personality')}</dt><dd>${t(PERSONALITIES[cat.personality].label, catP(cat))}</dd>
+        ${cat.sick ? `<dt>${t('Health')}</dt><dd class="sick-tag">${t('Sick: {hint}', catP(cat, { hint: h(t(ILLNESSES[cat.sick].hint, catP(cat))) }))}</dd>` : ''}
+        ${cat.vetDone ? `<dt>${t('Scars')}</dt><dd>${cat.hidden.scars ? h(t(cat.hidden.scars)) : t('None')}</dd>
+        <dt>${t('Sick risk')}</dt><dd>${t(cap(cat.hidden.sickRisk))}</dd>
+        <dt>${t('Next vet visit')}</dt><dd>${t('Day {day}', { day: cat.nextVetDay })}</dd>` : `<dt>${t('Vet')}</dt><dd>${t('Not examined yet', catP(cat))}</dd>`}
+        <dt>${t('Tricks')}</dt><dd>${cat.tricks.length ? listJoin(cat.tricks.map((x) => t(x))) : t('None yet')}</dd>
       </dl>
     </div>`;
 }
@@ -2567,31 +2552,31 @@ function catCard(cat) {
 function showBag() {
   const foods = Object.entries(S.pantry.foods).filter(([, n]) => n > 0);
   const m = modal(`
-    <h2>Your bag</h2>
+    <h2>${t('Your bag')}</h2>
     ${S.cats.map(catCard).join('')}
     ${paperHTML()}
-    <h3>Supplies</h3>
+    <h3>${t('Supplies')}</h3>
     <ul class="supplies">
-      ${foods.length ? foods.map(([id, n]) => `<li>${h(itemById(id).name)}: ${n} meal${n === 1 ? '' : 's'}</li>`).join('') : '<li>No cat food</li>'}
-      <li>Treats: ${S.pantry.treats}</li>
-      ${S.pantry.catnip ? `<li>Catnip: ${S.pantry.catnip}</li>` : ''}
-      ${S.owned.brush ? '<li>Grooming brush</li>' : ''}
-      ${S.owned.harness ? '<li>Harness &amp; leash</li>' : ''}
-      ${S.home.furniture.map((id) => `<li>${h(itemById(id).name)}</li>`).join('')}
-      ${S.bag.length ? `<li>Not put down yet: ${listJoin(S.bag.map((id) => itemById(id).name))}</li>` : ''}
+      ${foods.length ? foods.map(([id, n]) => `<li>${h(t(itemById(id).name))}: ${t('{count} meals', { count: n })}</li>`).join('') : `<li>${t('No cat food')}</li>`}
+      <li>${t('Treats: {count}', { count: S.pantry.treats })}</li>
+      ${S.pantry.catnip ? `<li>${t('Catnip: {count}', { count: S.pantry.catnip })}</li>` : ''}
+      ${S.owned.brush ? `<li>${t('Grooming brush')}</li>` : ''}
+      ${S.owned.harness ? `<li>${h(t('Harness & leash'))}</li>` : ''}
+      ${S.home.furniture.map((id) => `<li>${h(t(itemById(id).name))}</li>`).join('')}
+      ${S.bag.length ? `<li>${t('Not put down yet: {list}', { list: listJoin(S.bag.map((id) => t(itemById(id).name))) })}</li>` : ''}
     </ul>
-    <h3>Language</h3>
+    <h3>${t('Language')}</h3>
     ${langSwitch()}
     <div class="row-between">
-      <button class="btn ghost danger" id="new-game">New game</button>
-      <span><button class="btn" id="bag-build">Build a room</button> <button class="btn" id="bag-look">Change your look</button> <button class="btn primary" data-close>Close</button></span>
+      <button class="btn ghost danger" id="new-game">${t('New game')}</button>
+      <span><button class="btn" id="bag-build">${t('Build a room')}</button> <button class="btn" id="bag-look">${t('Change your look')}</button> <button class="btn primary" data-close>${t('Close')}</button></span>
     </div>`);
   m.querySelector('#bag-look').onclick = () => { closeModal(); showLook(); };
   for (const b of m.querySelectorAll('[data-lang]')) b.onclick = () => { changeLang(b.dataset.lang); showBag(); };
   m.querySelector('#bag-build').onclick = () => { closeModal(); showBuild(); };
   m.querySelector('#new-game').onclick = () => {
-    const c = modal(`<h2>Start a new game?</h2><p>This deletes your progress with ${listJoin(S.cats.map((x) => h(x.name)))}.</p>
-      <div class="row-end"><button class="btn ghost" data-close>Cancel</button><button class="btn primary danger" id="confirm-new">Start over</button></div>`);
+    const c = modal(`<h2>${t('Start a new game?')}</h2><p>${t('This deletes your progress with {names}.', { names: listJoin(S.cats.map((x) => h(x.name))), count: S.cats.length })}</p>
+      <div class="row-end"><button class="btn ghost" data-close>${t('Cancel')}</button><button class="btn primary danger" id="confirm-new">${t('Start over')}</button></div>`);
     c.querySelector('#confirm-new').onclick = () => {
       clearSave();
       S = newState();
@@ -2615,17 +2600,18 @@ let buildNails = { done: 0 };
 function houseLine() {
   const cap = capacity(S);
   const more = S.home.rooms.length < HOUSE_ROOMS.length;
-  if (S.cats.length < cap) return `<p class="small muted adopt-hint">Room for more cats: visit the cat asylum on the map (${S.cats.length}/${cap}).${more ? ' <button class="linklike" data-act="build">Build a new room</button>' : ''}</p>`;
-  if (more && !S.home.building) return `<p class="small muted adopt-hint">Your house is full (${S.cats.length}/${cap} cats). <button class="linklike" data-act="build">Build a new room</button> to fit another cat.</p>`;
+  const btn = `<button class="linklike" data-act="build">${t('Build a new room')}</button>`;
+  if (S.cats.length < cap) return `<p class="small muted adopt-hint">${t('Room for more cats: visit the cat asylum on the map ({count}/{cap}).', { count: S.cats.length, cap })}${more ? ` ${btn}` : ''}</p>`;
+  if (more && !S.home.building) return `<p class="small muted adopt-hint">${t('Your house is full ({count}/{cap} cats). {button} to fit another cat.', { count: S.cats.length, cap, button: btn })}</p>`;
   return '';
 }
 
 function houseFull() {
   sceneEl.classList.remove('zoomed'); // leaving the cat close-up in the asylum
   const more = S.home.rooms.length < HOUSE_ROOMS.length;
-  const m = modal(`<h2>Your house is full</h2>
-    <p>Your house fits ${capacity(S)} cats, and you have ${S.cats.length}.${S.home.building ? ' The builders are still working on your new room: go home and help them finish it.' : more ? ' Build a new room to make space for one more cat.' : ` ${RULES.maxCats} cats is the most you can care for.`}</p>
-    <div class="row-end"><button class="btn ghost" data-close>OK</button>${more && !S.home.building ? '<button class="btn primary" id="full-build">Build a room</button>' : ''}</div>`);
+  const m = modal(`<h2>${t('Your house is full')}</h2>
+    <p>${t('Your house fits {cap} cats, and you have {count}.', { cap: capacity(S), count: S.cats.length })} ${S.home.building ? t('The builders are still working on your new room: go home and help them finish it.') : more ? t('Build a new room to make space for one more cat.') : t('{max} cats is the most you can care for.', { max: RULES.maxCats })}</p>
+    <div class="row-end"><button class="btn ghost" data-close>${t('OK')}</button>${more && !S.home.building ? `<button class="btn primary" id="full-build">${t('Build a room')}</button>` : ''}</div>`);
   m.querySelector('#full-build')?.addEventListener('click', () => { closeModal(); showBuild(); });
 }
 
@@ -2635,21 +2621,21 @@ const roomPreview = (id) => `<div class="bp-room"><div class="bp-inner">${roomHT
 function showBuild() {
   if (S.home.building) {
     const r = HOUSE_ROOMS.find((x) => x.id === S.home.building);
-    return toast(`The builders are working on the ${h(r.name.toLowerCase())}. Go home and help them finish it.`);
+    return toast(t('The builders are working on the {room}. Go home and help them finish it.', { room: h(t(r.name).toLowerCase()) }));
   }
   const cap = capacity(S);
   const m = modal(`
-    <h2>Build a new room</h2>
-    <p>Your house fits <b>${cap} cat${cap === 1 ? '' : 's'}</b> and you have ${S.cats.length}. Every new room makes space for one more cat, up to ${RULES.maxCats}. You have ${euro(S.money)}.</p>
+    <h2>${t('Build a new room')}</h2>
+    <p>${t('Your house fits <b>{cap} cats</b> and you have {count}. Every new room makes space for one more cat, up to {max}. You have {money}.', { cap, count: S.cats.length, max: RULES.maxCats, money: euro(S.money) })}</p>
     <div class="blueprints">${HOUSE_ROOMS.map((r) => {
       const built = S.home.rooms.includes(r.id);
       return `<div class="blueprint ${built ? 'built' : ''}">
         ${roomPreview(r.id)}
-        <div class="bp-text"><h3>${r.name}</h3><p class="small muted">${r.note}</p></div>
-        <div class="bp-foot">${built ? '<span class="tag">Built</span>' : `<b>${euro(r.price)}</b><button class="btn small primary" data-build="${r.id}" ${S.money < r.price ? 'disabled' : ''}>Build · +1 cat</button>`}</div>
+        <div class="bp-text"><h3>${t(r.name)}</h3><p class="small muted">${t(r.note)}</p></div>
+        <div class="bp-foot">${built ? `<span class="tag">${t('Built')}</span>` : `<b>${euro(r.price)}</b><button class="btn small primary" data-build="${r.id}" ${S.money < r.price ? 'disabled' : ''}>${t('Build · +1 cat')}</button>`}</div>
       </div>`;
     }).join('')}</div>
-    <div class="row-end"><button class="btn ghost" data-close>Close</button></div>`, { cls: 'build-modal' });
+    <div class="row-end"><button class="btn ghost" data-close>${t('Close')}</button></div>`, { cls: 'build-modal' });
   const fitPreviews = () => m.querySelectorAll('.bp-room').forEach((el) => { el.firstElementChild.style.transform = `scale(${el.clientWidth / ROOM_W})`; });
   requestAnimationFrame(fitPreviews);
   setTimeout(fitPreviews, 300); // after the modal's opening animation
@@ -2657,7 +2643,7 @@ function showBuild() {
     const b = e.target.closest('[data-build]');
     if (!b) return;
     const r = HOUSE_ROOMS.find((x) => x.id === b.dataset.build);
-    if (S.money < r.price) return toast(`You need ${euro(r.price)} but have ${euro(S.money)}.`, 'warn');
+    if (S.money < r.price) return toast(t('You need {price} but have {money}.', { price: euro(r.price), money: euro(S.money) }), 'warn');
     S.money -= r.price;
     S.home.rooms.push(r.id);
     S.home.building = r.id;
@@ -2666,7 +2652,7 @@ function showBuild() {
     closeModal();
     updateChrome();
     if (S.scene === 'home') go('home');
-    else toast(`The builders are on their way! Go home to help build the ${h(r.name.toLowerCase())}.`, 'good');
+    else toast(t('The builders are on their way! Go home to help build the {room}.', { room: h(t(r.name).toLowerCase()) }), 'good');
   });
 }
 
@@ -2682,7 +2668,7 @@ function startConstruction() {
   site.className = 'build-site';
   site.innerHTML = `<div class="bs-blueprint"></div><div class="bs-scaffold">${SCAFFOLD}</div>
     <div class="bs-builder"><div class="bs-hammer">${HAMMER}</div>${ownerSVG(BUILDER_LOOK, 'reach')}</div>
-    ${NAIL_SPOTS.map(([x, y], i) => `<button class="bs-nail" data-nail="${i}" style="left:${x}px;top:${y}px" aria-label="Nail ${i + 1}">${NAIL}</button>`).join('')}
+    ${NAIL_SPOTS.map(([x, y], i) => `<button class="bs-nail" data-nail="${i}" style="left:${x}px;top:${y}px" aria-label="${t('Nail {count}', { count: i + 1 })}">${NAIL}</button>`).join('')}
     <div class="bs-fx"></div>`;
   sec.appendChild(site);
   const fx = site.querySelector('.bs-fx');
@@ -2698,7 +2684,7 @@ function startConstruction() {
     hit.innerHTML = HAMMER;
     fx.appendChild(hit);
     setTimeout(() => hit.remove(), 450);
-    burst(fx, x + 30, y + 10, '<b>BANG!</b>', 'bang', 1);
+    burst(fx, x + 30, y + 10, `<b>${t('BANG!')}</b>`, 'bang', 1);
     if (nail.classList.contains('half')) {
       nail.classList.remove('half');
       nail.classList.add('in');
@@ -2719,7 +2705,7 @@ function finishConstruction(r, site, room) {
     save(S);
     confetti(90);
     const cap = capacity(S);
-    const msg = `The ${r.name.toLowerCase()} is ready! Your house now fits ${cap} cats.`;
+    const msg = t('The {room} is ready! Your house now fits {cap} cats.', { room: t(r.name).toLowerCase(), Room: t(r.name), cap });
     toast(`${h(msg)}`, 'good');
     notify(S, msg, 'info');
     renderHomePanel();
@@ -2752,26 +2738,26 @@ function showLook() {
   const swatchRow = (key, label) => {
     const list = OWNER_OPTIONS[key];
     const custom = !list.includes(look[key]);
-    return `<div class="look-row"><span>${label}</span><div class="swatches">${list.map((c) => `<button class="swatch ${look[key] === c ? 'on' : ''}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="Colour ${c}"></button>`).join('')}
-      <label class="swatch custom ${custom ? 'on' : ''}" style="--c:${custom ? look[key] : '#fff'}" title="Pick any colour"><input type="color" data-color="${key}" value="${look[key]}" aria-label="${label}: any colour"><span>+</span></label></div></div>`;
+    return `<div class="look-row"><span>${label}</span><div class="swatches">${list.map((c) => `<button class="swatch ${look[key] === c ? 'on' : ''}" data-k="${key}" data-v="${c}" style="--c:${c}" aria-label="${t('Colour {c}', { c })}"></button>`).join('')}
+      <label class="swatch custom ${custom ? 'on' : ''}" style="--c:${custom ? look[key] : '#fff'}" title="${t('Pick any colour')}"><input type="color" data-color="${key}" value="${look[key]}" aria-label="${t('{label}: any colour', { label })}"><span>+</span></label></div></div>`;
   };
   const thumbRow = (key, label, view) => `<div class="look-row"><span>${label}</span><div class="look-thumbs">${OWNER_OPTIONS[key].map(([v, l]) => `
-      <button class="look-thumb ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${look[key] === v}"><span class="lt-pic">${ownerSVG({ ...look, [key]: v }, 'stand', view)}</span><small>${l}</small></button>`).join('')}</div></div>`;
+      <button class="look-thumb ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${look[key] === v}"><span class="lt-pic">${ownerSVG({ ...look, [key]: v }, 'stand', view)}</span><small>${t(l)}</small></button>`).join('')}</div></div>`;
   const tabBody = () => {
     const [, , rows] = LOOK_TABS.find(([k]) => k === tab);
-    const note = tab === 'bottom' && look.topStyle === 'dress' ? '<p class="small muted look-note">You are wearing a dress. Pick another top to show these.</p>' : '';
-    return note + rows.map(([key, label, view]) => (view ? thumbRow(key, label, view) : swatchRow(key, label))).join('');
+    const note = tab === 'bottom' && look.topStyle === 'dress' ? `<p class="small muted look-note">${t('You are wearing a dress. Pick another top to show these.')}</p>` : '';
+    return note + rows.map(([key, label, view]) => (view ? thumbRow(key, t(label), view) : swatchRow(key, t(label)))).join('');
   };
   const m = modal(`
-    <h2>Your look</h2>
+    <h2>${t('Your look')}</h2>
     <div class="look">
       <div class="look-preview" id="look-preview">${ownerSVG(look, 'wave')}</div>
       <div class="look-side">
-        <div class="look-tabs" role="tablist">${LOOK_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="look-tabs" role="tablist">${LOOK_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
         <div class="look-controls" id="look-controls">${tabBody()}</div>
       </div>
     </div>
-    <div class="row-between look-actions"><span><button class="btn ghost" id="look-random">Surprise me</button> <button class="btn ghost" id="look-reset">Default</button></span><span><button class="btn ghost" data-close>Cancel</button> <button class="btn primary" id="look-ok">Save</button></span></div>`, { cls: 'look-modal' });
+    <div class="row-between look-actions"><span><button class="btn ghost" id="look-random">${t('Surprise me')}</button> <button class="btn ghost" id="look-reset">${t('Default')}</button></span><span><button class="btn ghost" data-close>${t('Cancel')}</button> <button class="btn primary" id="look-ok">${t('Save')}</button></span></div>`, { cls: 'look-modal' });
   const controls = m.querySelector('#look-controls');
   const redraw = (keepScroll = true) => {
     const y = controls.scrollTop;
@@ -2781,8 +2767,8 @@ function showLook() {
     if (keepScroll) controls.scrollTop = y;
   };
   m.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab]');
-    if (t) { tab = t.dataset.tab; redraw(false); return; }
+    const tb = e.target.closest('[data-tab]');
+    if (tb) { tab = tb.dataset.tab; redraw(false); return; }
     const b = e.target.closest('[data-k]');
     if (b) { look[b.dataset.k] = b.dataset.v; redraw(); }
   });
@@ -2803,7 +2789,7 @@ function showLook() {
     save(S);
     closeModal();
     updateChrome();
-    toast('New look saved!', 'good');
+    toast(t('New look saved!'), 'good');
   };
 }
 
@@ -2812,9 +2798,9 @@ function showNews() {
   save(S);
   updateChrome();
   modal(`
-    <h2>News</h2>
-    <ul class="news">${S.notifications.length ? S.notifications.map((n) => `<li class="k-${n.kind}"><small>Day ${n.day}</small>${h(n.text)}</li>`).join('') : '<li>Nothing yet.</li>'}</ul>
-    <div class="row-end"><button class="btn primary" data-close>Close</button></div>`);
+    <h2>${t('News')}</h2>
+    <ul class="news">${S.notifications.length ? S.notifications.map((n) => `<li class="k-${n.kind}"><small>${t('Day {day}', { day: n.day })}</small>${h(n.text)}</li>`).join('') : `<li>${t('Nothing yet.')}</li>`}</ul>
+    <div class="row-end"><button class="btn primary" data-close>${t('Close')}</button></div>`);
 }
 
 // ---------------------------------------------------------------------------
