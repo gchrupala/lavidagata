@@ -355,7 +355,7 @@ function inspectCat(cat, cage) {
     </div>
     <div class="inspect-foot">
       <button class="btn ghost" data-close>${t('Back')}</button>
-      <button class="btn primary" data-adopt>${t('Adopt for {price}', { price: euro(cat.price) })}</button>
+      <button class="btn primary" data-adopt>${cat.price ? t('Adopt for {price}', { price: euro(cat.price) }) : t('Adopt for free')}</button>
     </div>`, { cls: 'inspect', onClose: () => sceneEl.classList.remove('zoomed') });
   m.querySelector('[data-adopt]').onclick = () => {
     if (S.cats.length >= capacity(S)) return houseFull();
@@ -442,7 +442,8 @@ function renderMap() {
       <h2 class="map-title">${t('Where to?')}</h2>
       ${places.map(([k, label]) => {
         const lock = lockReason(k);
-        const alert = k === 'lake' && runaway ? `<i class="place-alert" title="${t('{n} is here', catP(runaway))}">${catSVG(runaway, 'calm', 'map')}</i>` : '';
+        const alert = k === 'lake' && runaway ? `<i class="place-alert" title="${t('{n} is here', catP(runaway))}">${catSVG(runaway, 'calm', 'map')}</i>`
+          : k === 'lake' && S.lake.sos ? `<i class="place-alert sos" title="${t('A message in a bottle!')}">SOS</i>` : '';
         return `<button class="place place-${k} ${lock ? 'locked' : ''} ${alert ? 'has-alert' : ''}" data-dest="${k}">
           ${BUILDINGS[k]}${alert}<span>${lock ? ICONS.lock : ''}${t(label)}</span></button>`;
       }).join('')}

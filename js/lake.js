@@ -2,15 +2,16 @@
 // fun: skip stones, go fishing from the jetty, feed the ducks and look for
 // treasures on the shore, while herons, swans, turtles, dragonflies and a
 // fisherman in his boat come and go. The sky follows the game clock.
-import { catSVG, catWalkSVG } from './cats.js';
+import { catSVG, catWalkSVG, generateCat } from './cats.js';
 import { ICONS, BUILDINGS, TREE, DOCK, REEDS, DUCK, FISH, FROG, LILY, ownerSVG } from './art.js';
 import {
   HERON, DUCKLING, DRAGONFLY, BUTTERFLY, SWAN, KINGFISHER, TURTLE, BOAT, LOG, WILLOW, DOG, BOBBER, STONE, RAINBOW, ROD,
-  fishSVG, BOOT, WEED, TREASURE_ART, SPARKLE, BREAD,
+  fishSVG, BOOT, WEED, TREASURE_ART, SPARKLE, BREAD, ISLAND, SOS_MAP, OAR,
 } from './lake-art.js';
-import { save, notify, track } from './state.js';
-import { $, every, later, onCleanup, burst, modal, sceneEl } from './ui.js';
-import { chance, clamp, rand, randInt, pick, pickWeighted, euro } from './util.js';
+import { NAMES } from './data.js';
+import { save, notify, track, capacity, adoptCat } from './state.js';
+import { $, every, later, onCleanup, burst, modal, closeModal, toast, confetti, sceneEl } from './ui.js';
+import { chance, clamp, rand, randInt, pick, pickWeighted, euro, escapeHtml as h } from './util.js';
 import { t, catP, sx } from './i18n.js';
 
 let S, go, carryHome, refresh;
@@ -100,6 +101,7 @@ function drawLake() {
       <div class="lk-trees">${[0, 1, 0, 1, 0, 0, 1].map((k) => `<i>${TREE(k)}</i>`).join('')}</div>
       <div class="lk-water"><i></i><i></i><i></i><i></i></div>
       <div class="lk-mist"></div>
+      ${S.lake.sos ? islandHTML() : ''}
       <div class="lk-lily l1">${LILY}</div><div class="lk-lily l2">${LILY}</div>
       <div class="lk-duck d1" data-tap="duck">${DUCK}</div><div class="lk-duck d2" data-tap="duck">${DUCK}</div>
       <div class="lk-life"></div>
@@ -184,6 +186,7 @@ const LIFE = {
   swan: { w: 2, run: () => addLife('lk-swan', SWAN, 20000, 'swan') },
   kingfisher: { w: 2, day: true, run: () => kingfisher() },
   fish: { w: 3, run: () => fishJump() },
+  bottle: { w: 1.3, calm: true, run: () => { if (!S.lake.sos && !mode) addLife('lk-bottle', TREASURE_ART.bottle, 15000, 'bottle'); } },
 };
 
 function fisherBoat(close = false) {
@@ -202,7 +205,7 @@ function kingfisher() {
 
 function startLife(tod, rescuing) {
   let lastKind = null;
-  const kinds = Object.entries(LIFE).filter(([, v]) => !(v.day && tod === 'dusk'));
+  const kinds = Object.entries(LIFE).filter(([, v]) => !(v.day && tod === 'dusk') && !(v.calm && rescuing));
   const next = () => {
     if (!alive(scene)) return;
     const choices = kinds.filter(([k]) => k !== lastKind).map(([k, v]) => [k, v.w]);
@@ -254,6 +257,12 @@ function onTap(e) {
     fisherGift(el);
   } else if (kind === 'sparkle') {
     collect(el);
+  } else if (kind === 'bottle') {
+    el.remove();
+    gainTreasure('bottle');
+  } else if (kind === 'island') {
+    if (S.cats.some((c) => c.away)) pop(el, t('HELP!'));
+    else if (mode !== 'row') rowing();
   }
 }
 
@@ -299,7 +308,10 @@ const INTRO = {
 };
 
 function calmPanel(panel, tod) {
+  const sos = S.lake.sos;
   panel.innerHTML = `
+    ${sos ? `<div class="alert sos-alert"><span><b>${t('SOS!')}</b> ${t(STORIES[sos.story].line)}</span>
+      <span class="sos-btns"><button class="btn small ghost" id="lk-letter">${t('Read the letter')}</button><button class="btn small primary" id="lk-row-go">${t('Row to the island')}</button></span></div>` : ''}
     <p>${t(INTRO[tod])} ${t('None of your cats is here, so the lake is all yours.')}</p>
     <div class="lake-acts">
       <button class="btn" data-lk="stone">${STONE}<span>${t('Skip stones')}</span></button>
@@ -313,6 +325,10 @@ function calmPanel(panel, tod) {
     <div class="row-end"><button class="btn primary" data-map>${t('Back to the map')}</button></div>`;
   findsLabel();
   panel.querySelector('[data-map]').onclick = () => go('map');
+  if (sos) {
+    $('#lk-letter').onclick = () => showLetter(false);
+    $('#lk-row-go').onclick = () => { if (mode !== 'row') rowing(); };
+  }
   panel.querySelector('.lake-acts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-lk]');
     if (!b) return;
@@ -604,6 +620,12 @@ function gainTreasure(id) {
   const fresh = !S.lake.found.includes(id);
   if (fresh) S.lake.found.push(id);
   track(S, 'treasures');
+  // The first bottle, and many after it, carry a real call for help.
+  if (id === 'bottle' && !S.lake.sos && (fresh || chance(0.6))) {
+    startSOS();
+    findsLabel();
+    return;
+  }
   let extra = '';
   if (id === 'coin') { S.money += 10; extra = ` ${t('It is worth {price}!', { price: euro(10) })}`; refresh(); }
   if (id === 'mouse') { for (const c of S.cats) c.happiness = clamp(c.happiness + 3, 0, 100); extra = ` ${t('Your cats will love it.')}`; }
@@ -795,4 +817,267 @@ function lakeRescue(cat, act, panel) {
   say(t(A.line));
   msg('');
   requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------------------
+// Message in a bottle: someone is stranded on the island. Row out, bring them
+// back, and they thank you with money or a cat.
+// ---------------------------------------------------------------------------
+const STORIES = {
+  sailor: {
+    once: true, money: 150,
+    look: { hair: 'short', hairColor: '#e8e6e3', skin: '#e8b48c', face: 'grin', glasses: 'none', topStyle: 'long', pattern: 'stripes', top: '#3a4f8f', bottom: 'trousers', bottomColor: '#2f3a4a', shoes: 'boots', shoeColor: '#3b2f2a', hat: 'cap', accent: '#3a4f8f' },
+    line: 'Captain Bartek is stranded on the little island.',
+    note: 'SOS! My boat sprang a leak and now I am stuck on the little island in the middle of the lake. I have biscuits, but no boat. Please come and get me! — Captain Bartek',
+    board: 'Captain Bartek climbs into your boat. "Ahoy! Nicely rowed!"',
+    thanks: 'Back on the shore, Captain Bartek shakes your hand. "Thank you, sailor! This is for your cats." (+{money})',
+  },
+  professor: {
+    once: true, money: 100,
+    look: { hair: 'wavy', hairColor: '#8a8fa8', skin: '#f2c9a4', face: 'lashes', glasses: 'round', topStyle: 'jacket', pattern: 'plain', top: '#6a8f5c', bottom: 'skirt', bottomColor: '#c9a35a', shoes: 'boots', shoeColor: '#6b4226', hat: 'sunhat', accent: '#5aae7a' },
+    line: 'Professor Zofia is stranded on the little island.',
+    note: 'Help! I was drawing the herons on the island and my canoe floated away. I have my notebook and twelve heron drawings, but nothing to eat. Please send a boat! — Prof. Zofia Czapla',
+    board: 'Professor Zofia climbs in, hugging her notebook. "Mind the heron nest!"',
+    thanks: 'Professor Zofia thanks you a hundred times. "Take this for your trouble. And I will name the next heron chick after you!" (+{money})',
+  },
+  granny: {
+    once: true, money: 80, kitten: true,
+    look: { hair: 'topknot', hairColor: '#e8e6e3', skin: '#fbe0c8', face: 'rosy', glasses: 'square', topStyle: 'dress', pattern: 'flower', top: '#9a6ad0', bottom: 'maxi', bottomColor: '#9a6ad0', shoes: 'flats', shoeColor: '#3b2f2a', hat: 'none', accent: '#f28bb6' },
+    line: 'Grandma Hela and her cat are stranded on the little island.',
+    note: 'Dear finder, I rowed to the island to pick blueberries with my cat Pierożek, and the boat drifted away. We are fine, but my knees are not what they were. Could you fetch us? — Grandma Hela',
+    board: 'Grandma Hela climbs in with her basket of blueberries, and Pierożek jumps in after her.',
+    thanks: 'Back on the shore, Grandma Hela gives you {money} and a jar of blueberry jam. "And Pierożek\'s daughter had kittens. Would one of them like a home with you?"',
+  },
+  cat: {
+    cat: true,
+    line: 'A cat is stranded on the little island.',
+    note: 'There is a cat on the little island! It has been meowing for two days and I can\'t swim. Please, please save it! — Ania from the yellow cottage',
+    board: 'The cat leaps into your boat and rubs against your knees, purring.',
+    thanks: 'Back on the shore, Ania from the yellow cottage runs up and claps. The cat won\'t leave your side.',
+  },
+};
+
+function makeIslandCat(kitten = false, name = null) {
+  const used = new Set([...S.cats, ...S.shelter].map((c) => c.name).filter(Boolean));
+  const c = generateCat(used);
+  if (kitten && c.ageYears > 0) { c.size = +(c.size / (c.ageYears === 1 ? 0.88 : 1) * 0.72).toFixed(2); c.ageYears = 0; }
+  if (name) c.name = name;
+  c.price = 0;
+  c.rescued = true;
+  return c;
+}
+
+function startSOS() {
+  const open = Object.keys(STORIES).filter((k) => !(STORIES[k].once && S.lake.rescued.includes(k)));
+  const story = pick(open);
+  const sos = { story, day: S.day };
+  if (story === 'cat') sos.cat = makeIslandCat(chance(0.5));
+  if (story === 'granny') { sos.cat = makeIslandCat(false, 'Pierożek'); sos.cat.sex = 'm'; }
+  S.lake.sos = sos;
+  notify(S, t('A message in a bottle! {line}', { line: t(STORIES[story].line) }), 'warn');
+  save(S);
+  showLetter(true);
+}
+
+function showLetter(fresh) {
+  const st = STORIES[S.lake.sos.story];
+  const m = modal(`<div class="sos-letter">
+      <div class="sl-head">${TREASURE_ART.bottle}<h2>${t(fresh ? 'A message in a bottle!' : 'The letter from the bottle')}</h2></div>
+      <p class="sl-text">${t(st.note)}</p>
+      <div class="sl-map">${SOS_MAP}</div>
+    </div>
+    <div class="row-end"><button class="btn ghost" id="sl-later">${t(fresh ? 'Later' : 'Close')}</button><button class="btn primary" id="sl-go">${t('Row to the island')}</button></div>`, { cls: 'sos-modal', locked: true });
+  // Re-draw the lake so the island shows up.
+  m.querySelector('#sl-later').onclick = () => { closeModal(); if (fresh) go('lake'); };
+  m.querySelector('#sl-go').onclick = () => { closeModal(); if (fresh || mode) go('lake'); if (!S.cats.some((c) => c.away)) rowing(); };
+}
+
+function islandHTML() {
+  const sos = S.lake.sos, st = STORIES[sos.story];
+  const who = st.look ? `<i class="li-person">${ownerSVG(st.look, 'wave')}</i>` : '';
+  const cat = sos.cat ? `<i class="li-cat" style="--s:${sos.cat.size}">${catSVG(sos.cat, 'calm', 'isl')}</i>` : '';
+  return `<div class="lk-island" data-tap="island" role="button" aria-label="${t('Row to the island')}">${ISLAND}<div class="li-who">${who}${cat}</div><b class="li-help">${t('HELP!')}</b></div>`;
+}
+
+function rowing() {
+  if (!S.lake.sos || S.cats.some((c) => c.away)) return;
+  if (mode) stopMode();
+  mode = 'row';
+  const sos = S.lake.sos, st = STORIES[sos.story];
+  const sub = $('#lk-sub');
+  const ownerEl = $('.lk-owner', scene);
+  ownerEl.style.visibility = 'hidden';
+  const boat = document.createElement('div');
+  boat.className = 'lk-myboat';
+  boat.innerHTML = `<div class="fb-man">${ownerSVG(S.owner, 'reach')}</div><div class="fb-pass"></div><div class="fb-boat">${BOAT}</div><div class="mb-oar">${OAR}</div>`;
+  scene.appendChild(boat);
+  sub.innerHTML = `
+    <p class="small">${t('Row with the left and the right oar in turn: left, right, left, right. Keep going, or the current pushes you back!')}</p>
+    <div class="lake-hud"><span>${t('To the island')}</span><span class="bar wide"><i id="lk-row" style="width:0%"></i></span></div>
+    <div class="lake-controls row-oars"><button class="btn primary" id="oar-l">${t('Left oar')}</button><button class="btn primary" id="oar-r">${t('Right oar')}</button><button class="btn ghost" id="lk-stop">${t('Turn back')}</button></div>`;
+  const panel = $('#lake-panel');
+  panel.classList.add('rowing');
+  scene.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  msg('');
+  let p = 0, v = 0, last = performance.now(), lastSide = null, live = true, phase = 'out', wrongs = 0;
+  let nextWave = performance.now() + rand(4500, 7000);
+  const place = () => {
+    boat.style.left = `${12 + p * 40}%`;
+    boat.style.top = `${66 - p * 12}%`;
+    const bar = $('#lk-row'); if (bar) bar.style.width = `${p * 100}%`;
+  };
+  const kick = (cls) => { boat.classList.remove(cls); void boat.offsetWidth; boat.classList.add(cls); };
+  const stroke = (side) => {
+    if (phase !== 'out') return;
+    const oar = boat.querySelector('.mb-oar');
+    oar.classList.remove('l', 'r'); void oar.offsetWidth; oar.classList.add(side);
+    if (side === lastSide) {
+      v = Math.max(0, v - 0.02);
+      kick('wobble');
+      if (wrongs++ % 3 === 0) msg(t('The boat turns in a circle! Take turns: left, right, left, right…'));
+    } else {
+      v = Math.min(0.12, v + 0.03);
+      kick('pull');
+      const s = scene.getBoundingClientRect(), b = boat.getBoundingClientRect();
+      rings(b.left - s.left + b.width * 0.15, b.top - s.top + b.height * 0.85);
+    }
+    lastSide = side;
+  };
+  const key = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); stroke('l'); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); stroke('r'); }
+  };
+  document.addEventListener('keydown', key);
+  $('#oar-l').onclick = () => stroke('l');
+  $('#oar-r').onclick = () => stroke('r');
+  $('#lk-stop').onclick = stopMode;
+  const end = () => { live = false; document.removeEventListener('keydown', key); };
+  onCleanup(end);
+  stopFn = () => {
+    end();
+    boat.remove();
+    ownerEl.style.visibility = '';
+    panel.classList.remove('rowing');
+    mode = null;
+  };
+  function frame(now) {
+    if (!live || !alive(boat)) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (phase === 'out') {
+      p += v * dt;
+      v *= Math.pow(0.55, dt);
+      p = clamp(p - 0.012 * dt, 0, 1);
+      if (now > nextWave && p > 0.1 && p < 0.9) {
+        p = Math.max(0, p - 0.04);
+        v *= 0.5;
+        kick('wave');
+        msg(t('A big wave! Keep rowing!'));
+        nextWave = now + rand(5500, 9000);
+      }
+      if (p >= 1) arrive();
+      place();
+    }
+    requestAnimationFrame(frame);
+  }
+  place();
+  requestAnimationFrame(frame);
+
+  function arrive() {
+    phase = 'island';
+    $('.row-oars').innerHTML = '';
+    const isl = $('.lk-island', scene);
+    const pass = boat.querySelector('.fb-pass');
+    if (isl) isl.querySelector('.li-who').classList.add('boarding');
+    later(700, () => {
+      pass.innerHTML = (st.look ? `<i class="pp-person">${ownerSVG(st.look)}</i>` : '') + (sos.cat ? `<i class="pp-cat">${catSVG(sos.cat, 'happy', 'boat')}</i>` : '');
+      if (isl) { isl.querySelector('.li-who').innerHTML = ''; isl.querySelector('.li-help').remove(); }
+      msg(t(st.board));
+      burst(scene, boat.getBoundingClientRect().left - scene.getBoundingClientRect().left + boat.clientWidth / 2, boat.offsetTop, HEART, 'heart', 4);
+    });
+    later(2600, () => {
+      phase = 'back';
+      boat.classList.add('going-home');
+      boat.style.left = '12%';
+      boat.style.top = '66%';
+      const oar = boat.querySelector('.mb-oar');
+      oar.classList.add('rowing');
+    });
+    later(6000, () => {
+      if (!alive(boat)) return;
+      end();
+      boat.remove();
+      ownerEl.style.visibility = '';
+      mode = null;
+      stopFn = null;
+      finishRescue();
+    });
+  }
+}
+
+function finishRescue() {
+  const sos = S.lake.sos, st = STORIES[sos.story];
+  S.lake.sos = null;
+  S.lake.rescued.push(sos.story);
+  track(S, 'islandRescues');
+  if (st.money) { S.money += st.money; refresh(); }
+  save(S);
+  const sub = $('#lk-sub'); if (sub) sub.innerHTML = '';
+  const isl = $('.lk-island', scene); if (isl) isl.classList.add('gone');
+  const alertEl = $('.sos-alert'); if (alertEl) alertEl.remove();
+  const panel = $('#lake-panel'); if (panel) panel.classList.remove('rowing');
+  const text = t(st.thanks, { money: euro(st.money || 0) });
+  confetti(70);
+  if (st.cat) {
+    notify(S, t('You rescued a cat from the island in the lake.'), 'good');
+    return offerCat(sos.cat, text);
+  }
+  notify(S, t('{who} was rescued from the island and gave you {money}.', { who: t(sos.story === 'sailor' ? 'Captain Bartek' : sos.story === 'professor' ? 'Professor Zofia' : 'Grandma Hela'), money: euro(st.money) }), 'good');
+  const m = modal(`<h2>${t('Rescued!')}</h2>
+    <div class="rescue-pic">${ownerSVG(st.look, 'wave')}${sos.cat ? `<i class="rp-cat">${catSVG(sos.cat, 'happy', 'rp')}</i>` : ''}</div>
+    <p>${text}</p>
+    <div class="row-end">${st.kitten ? `<button class="btn ghost" id="rs-no">${t('No, thank you')}</button><button class="btn primary" id="rs-kitten">${t('See the kitten')}</button>` : `<button class="btn primary" data-close>${t('Hooray!')}</button>`}</div>`, { cls: 'rescue-modal', onClose: () => go('lake') });
+  if (st.kitten) {
+    m.querySelector('#rs-no').onclick = () => { closeModal(); go('lake'); };
+    m.querySelector('#rs-kitten').onclick = () => { closeModal(); offerCat(makeIslandCat(true), t('Grandma Hela brings a basket with a sleepy kitten in it. "This one is the bravest. It is yours, free of charge."')); };
+  }
+}
+
+// Offer a rescued cat: take it home now, or let it wait at the cat asylum for free.
+function offerCat(cat, text) {
+  const room = S.cats.length < capacity(S);
+  const p = catP(cat);
+  const m = modal(`<h2>${t('A new friend?')}</h2>
+    <div class="rescue-pic">${catSVG(cat, 'happy', 'offer')}</div>
+    <p>${text}</p>
+    <p class="small muted">${cat.ageYears === 0 ? t('A kitten') : t('{count} years old', { count: cat.ageYears })} · ${cat.sex === 'f' ? `♀ ${t('Female')}` : `♂ ${t('Male')}`}</p>
+    ${room ? `<label class="field">${t('Name')} <input id="rc-name" maxlength="16" value="${h(cat.name || '')}" placeholder="${t('Give the cat a name')}"></label>`
+    : `<p>${t('Your house is full, so the cat will wait for you at the cat asylum, free of charge. Build a new room and adopt it there.')}</p>`}
+    <div class="row-end">${room ? `<button class="btn ghost" id="rc-asylum">${t('Take it to the cat asylum')}</button><button class="btn primary" id="rc-home">${t('Take the cat home')}</button>`
+    : `<button class="btn primary" id="rc-asylum">${t('Take it to the cat asylum')}</button>`}</div>`, { cls: 'rescue-modal', locked: true });
+  m.querySelector('#rc-asylum').onclick = () => {
+    cat.price = 0;
+    cat.rescued = true;
+    S.shelter.push(cat);
+    notify(S, t('A rescued cat is waiting for you at the cat asylum. You can adopt it for free.'), 'info');
+    save(S);
+    closeModal();
+    toast(t('The cat is safe and sound at the cat asylum.'), 'good');
+    go('lake');
+  };
+  const home = m.querySelector('#rc-home');
+  if (home) home.onclick = () => {
+    const typed = m.querySelector('#rc-name').value.trim().slice(0, 16);
+    const name = typed || cat.name || pick(NAMES);
+    const c = adoptCat(S, cat, name);
+    c.trust = 60;
+    c.happiness = 75;
+    notify(S, t('{n} came home with you from the lake.', catP(c, { n: c.name })), 'good');
+    save(S);
+    closeModal();
+    toast(t('{n} is part of the family now! Take {n} to the vet for a check-up soon.', catP(c)), 'good');
+    refresh();
+    go('lake');
+  };
+  void p;
 }

@@ -56,7 +56,7 @@ export function newState() {
     week: { number: 1, missions: [], progress: {} },
     notifications: [],
     birthdays: [], // cats whose birthday has not been celebrated on screen yet
-    lake: { best: 0, found: [], fishDay: 0, fish: 0, gift: 0 }, // best stone skip, shore finds, fish caught today
+    lake: { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, sos: null, rescued: [] }, // best stone skip, shore finds, fish caught today, island rescue
     unread: 0,
   };
 }
@@ -109,7 +109,7 @@ function migrate(s) {
   for (const c of [...s.cats, ...(s.shelter || [])]) {
     if (!c.sex) c.sex = /a$/i.test(c.name || '') || c.id % 2 ? 'f' : 'm';
   }
-  s.lake = { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, ...(s.lake || {}) };
+  s.lake = { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, sos: null, rescued: [], ...(s.lake || {}) };
   return s;
 }
 

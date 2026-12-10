@@ -141,3 +141,26 @@ export const TREASURE_ART = {
 export const SPARKLE = sv('0 0 40 40', '<path d="M20 2 L23 16 L38 20 L23 24 L20 38 L17 24 L2 20 L17 16 Z" fill="#fff6c4" stroke="#f2c94c" stroke-width="1.2"/><circle cx="20" cy="20" r="3" fill="#fff"/>');
 
 export const BREAD = sv('0 0 12 10', '<ellipse cx="6" cy="5" rx="5" ry="4" fill="#e8c088" stroke="#b88a4a" stroke-width="1"/>');
+
+// The little island in the middle of the lake, with a help flag.
+export const ISLAND = sv('0 0 260 120', `
+  <ellipse cx="130" cy="100" rx="128" ry="16" fill="rgba(255,255,255,.35)"/>
+  <path d="M14 100 C30 70 90 58 130 58 C176 58 232 70 246 100 Z" fill="#e3cf9a" stroke="#b89c62" stroke-width="1.5"/>
+  <path d="M40 84 C60 66 100 60 130 60 C164 60 204 66 222 84 C190 78 70 78 40 84 Z" fill="#7cb868"/>
+  <ellipse cx="62" cy="92" rx="16" ry="9" fill="#9a9a96" stroke="#6a6a66" stroke-width="1"/><ellipse cx="200" cy="95" rx="12" ry="7" fill="#a8a8a4" stroke="#6a6a66" stroke-width="1"/>
+  <path d="M168 70 C170 50 166 34 172 18" stroke="#6b4a2a" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <ellipse cx="172" cy="22" rx="30" ry="18" fill="#6fb05a"/><ellipse cx="158" cy="30" rx="18" ry="12" fill="#7fc068"/><ellipse cx="188" cy="30" rx="18" ry="12" fill="#62a24e"/>
+  <path d="M84 72 V20" stroke="#8a6a44" stroke-width="3" stroke-linecap="round"/>
+  <path class="isl-flag" d="M85 22 C98 18 106 28 120 24 V44 C106 48 98 38 85 42 Z" fill="#fff" stroke="#c9c2b6" stroke-width="1"/>
+  <path d="M96 78 c4 -8 8 -8 12 0 M224 86 c3 -6 6 -6 9 0 M30 92 c3 -6 6 -6 9 0" stroke="#4d8a4a" stroke-width="2" fill="none"/>`);
+
+// A hand-drawn map that comes with an SOS letter.
+export const SOS_MAP = sv('0 0 220 120', `
+  <path d="M20 60 C20 24 70 10 120 14 C176 18 206 40 204 66 C202 96 160 110 110 108 C56 106 20 92 20 60 Z" fill="#cfe6f2" stroke="#6f8fa8" stroke-width="1.6" stroke-dasharray="1 0"/>
+  <ellipse cx="128" cy="56" rx="18" ry="9" fill="#e3cf9a" stroke="#8a6a44" stroke-width="1.2"/>
+  <path d="M121 49 l14 14 M135 49 l-14 14" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M40 96 C60 88 90 80 112 64" stroke="#8a6a44" stroke-width="1.6" fill="none" stroke-dasharray="4 4"/>
+  <path d="M30 100 l6 -6 l6 6 Z" fill="#8a6a44"/>
+  <g transform="translate(190 22)"><circle r="10" fill="none" stroke="#8a6a44" stroke-width="1"/><path d="M0 -9 L3 0 L0 9 L-3 0 Z" fill="#8a6a44"/><text y="-12" font-size="8" text-anchor="middle" fill="#8a6a44" font-family="serif">N</text></g>`);
+
+export const OAR = sv('0 0 120 40', '<path d="M6 6 L96 30" stroke="#8f6436" stroke-width="4" stroke-linecap="round"/><path d="M90 26 l26 8 l-3 6 l-26 -6 Z" fill="#a87a48" stroke="#6b4a2a" stroke-width="1"/>');
