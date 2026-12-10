@@ -1046,7 +1046,6 @@ function finishRescue() {
 // Offer a rescued cat: take it home now, or let it wait at the cat asylum for free.
 function offerCat(cat, text) {
   const room = S.cats.length < capacity(S);
-  const p = catP(cat);
   const m = modal(`<h2>${t('A new friend?')}</h2>
     <div class="rescue-pic">${catSVG(cat, 'happy', 'offer')}</div>
     <p>${text}</p>
@@ -1079,5 +1078,4 @@ function offerCat(cat, text) {
     refresh();
     go('lake');
   };
-  void p;
 }
