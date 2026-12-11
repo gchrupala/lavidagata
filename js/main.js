@@ -289,13 +289,15 @@ function renderAsylum() {
         <button class="walk walk-right" aria-label="${t('Walk right')}">${ICONS.fwd}</button>
       </div>
       <p class="hint">${t('Scroll or use the arrows to walk past the cages. Click a cat to meet it.')}</p>
-      ${visiting ? `<div class="row-center"><button class="btn primary" data-map>${t('Back to the map')}</button></div>` : ''}
+      ${visiting ? `<div class="row-center asylum-btns">${S.cats.length ? `<button class="btn ghost" id="give-back">${t('Bring a cat back')}</button>` : ''}<button class="btn primary" data-map>${t('Back to the map')}</button></div>` : ''}
     </div>`;
   const corridor = $('#corridor');
   $('.walk-left').onclick = () => corridor.scrollBy({ left: -260, behavior: 'smooth' });
   $('.walk-right').onclick = () => corridor.scrollBy({ left: 260, behavior: 'smooth' });
   const back = sceneEl.querySelector('[data-map]');
   if (back) back.onclick = () => go('map');
+  const giveBack = $('#give-back');
+  if (giveBack) giveBack.onclick = chooseReturn;
   corridor.addEventListener('click', (e) => {
     const cage = e.target.closest('.cage');
     if (!cage) return;
@@ -312,6 +314,51 @@ function renderAsylum() {
   });
 }
 
+// Bring a cat back to the asylum. Your last cat has to stay: adopt another one first.
+function chooseReturn() {
+  const only = S.cats.length === 1;
+  const m = modal(`<h2>${t('Bring a cat back')}</h2>
+    <p>${t('Which cat should go back to the cat asylum? The keepers will look after it and find it a new family.')}</p>
+    <div class="return-cats">${S.cats.map((c) => {
+      const why = c.away ? t('{n} is at the lake', catP(c)) : only ? t('your only cat', catP(c)) : '';
+      return `<button class="return-cat" data-id="${c.id}" ${why ? 'disabled' : ''}><span style="--s:${c.size}">${catSVG(c, c.sick ? 'sick' : 'calm', `r${c.id}`)}</span><b>${h(c.name)}</b>${why ? `<small>${why}</small>` : ''}</button>`;
+    }).join('')}</div>
+    ${only ? `<p class="small muted">${t('{n} is your only cat. Adopt another cat first if you want to bring {n} back.', catP(S.cats[0]))}</p>` : ''}
+    <div class="row-end"><button class="btn primary" data-close>${t('Cancel')}</button></div>`, { cls: 'return-modal' });
+  m.querySelector('.return-cats').addEventListener('click', (e) => {
+    const b = e.target.closest('.return-cat');
+    if (!b || b.disabled) return;
+    const cat = S.cats.find((c) => String(c.id) === b.dataset.id);
+    if (cat) confirmReturn(cat);
+  });
+}
+
+function confirmReturn(cat) {
+  const days = Math.max(0, S.day - (cat.adoptedDay || 1));
+  const m = modal(`<h2>${t('Bring {n} back?', catP(cat))}</h2>
+    <div class="return-pic">${catSVG(cat, 'sick', 'rq')}</div>
+    <p>${days ? t('{n} has lived with you for {count} days.', catP(cat, { count: days })) : t('{n} only came to live with you today.', catP(cat))}
+    ${t('At the cat asylum {n} gets a warm cage, food and a vet, and waits for a new family. You do not get the money back, but you can adopt {n} again later.', catP(cat))}</p>
+    <div class="row-end"><button class="btn ghost" id="rt-back">${t('Bring {n} back', catP(cat))}</button><button class="btn primary" data-close>${t('{n} stays at home', catP(cat))}</button></div>`, { cls: 'return-modal' });
+  m.querySelector('#rt-back').onclick = () => returnCat(cat);
+}
+
+function returnCat(cat) {
+  S.cats = S.cats.filter((c) => c.id !== cat.id);
+  const back = { ...cat, returned: S.day, mood: 'calm' };
+  delete back.daily;
+  delete back.away;
+  S.shelter.unshift(back);
+  if (S.sel === cat.id) S.sel = S.cats[0] ? S.cats[0].id : null;
+  if (S.vetFor === cat.id) S.vetFor = null;
+  notify(S, t('{n} went back to the cat asylum.', catP(cat, { n: cat.name })), 'info');
+  save(S);
+  go('asylum');
+  toast(t('{n} is back at the cat asylum. The keepers will take good care of {n}.', catP(cat)), 'info');
+  const cage = $(`.cage[data-id="${cat.id}"]`);
+  if (cage) { cage.classList.add('just-back'); cage.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+}
+
 function moodText(mood) {
   return mood === 'hiss' ? t('Hsss!') : mood === 'purr' ? t('prrr…') : '';
 }
@@ -324,7 +371,7 @@ function cageHTML(cat) {
         <div class="cage-cat" style="--s:${cat.size}">${catSVG(cat, cat.mood, 'c')}</div>
         <div class="bars"></div>
       </div>
-      <div class="plate">${cat.name ? h(cat.name) : `<i>${t('No name yet')}</i>`}</div>
+      <div class="plate">${cat.name ? h(cat.name) : `<i>${t('No name yet')}</i>`}${cat.returned ? ` <span class="was-mine" title="${t('{n} used to live with you.', catP(cat))}">♥</span>` : ''}</div>
     </button>`;
 }
 
@@ -353,6 +400,7 @@ function inspectCat(cat, cage) {
       <div class="bubble b3"><small>${t('Race')}</small><b>${raceLabel(cat)}</b></div>
       <div class="bubble b4"><small>${t('Personality')}</small><b>${t(p.label, catP(cat))}</b></div>
     </div>
+    ${cat.returned ? `<p class="inspect-note">${t('{n} used to live with you.', catP(cat))}</p>` : ''}
     <div class="inspect-foot">
       <button class="btn ghost" data-close>${t('Back')}</button>
       <button class="btn primary" data-adopt>${cat.price ? t('Adopt for {price}', { price: euro(cat.price) }) : t('Adopt for free')}</button>

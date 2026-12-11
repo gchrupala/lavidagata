@@ -1549,6 +1549,23 @@ button.chip.warn:hover { background: #fbd6d4; }
   .lake-acts { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* ---- bringing a cat back to the asylum */
+.asylum-btns { gap: 10px; flex-wrap: wrap; }
+.return-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
+.return-cat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 10px; border-radius: 16px; border: 2px solid var(--line); background: #fff; cursor: pointer; font: inherit; color: inherit; transition: transform .15s, border-color .15s; }
+.return-cat span { display: block; width: calc(78px * min(var(--s, 1), 1.15)); height: 78px; display: flex; align-items: flex-end; justify-content: center; }
+.return-cat svg { width: 100%; display: block; }
+.return-cat b { font-size: 1rem; }
+.return-cat small { color: var(--muted, #8a7f76); font-size: .78rem; text-align: center; }
+.return-cat:not([disabled]):hover, .return-cat:not([disabled]):focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.return-cat[disabled] { cursor: not-allowed; opacity: .55; }
+.return-pic { width: 130px; margin: 0 auto 6px; }
+.return-pic svg { width: 100%; display: block; }
+.was-mine { color: #e0607e; }
+.inspect-note { text-align: center; font-weight: 700; color: #c4506d; margin: 0 0 8px; }
+.cage.just-back .cage-inner { animation: justBack 1.2s ease 2; }
+@keyframes justBack { 50% { box-shadow: 0 0 0 6px rgba(232,137,74,.55); } }
+
 /* ---- lake: message in a bottle, island rescue */
 .lk-bottle { left: 70%; top: 50%; width: clamp(34px, 5vw, 48px); z-index: 4; cursor: pointer; animation: bottleDrift 15s ease-in-out forwards; }
 .lk-bottle svg { animation: bottleBob 1.6s ease-in-out infinite alternate; transform-origin: 50% 80%; filter: drop-shadow(0 0 5px rgba(255,255,255,.8)); }

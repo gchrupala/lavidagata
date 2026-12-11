@@ -615,6 +615,21 @@ export default {
   'Default': 'Domyślny',
   'Save': 'Zapisz',
   'New look saved!': 'Nowy wygląd zapisany!',
+  // Bringing a cat back to the asylum.
+  'Bring a cat back': 'Oddaj kota',
+  'Which cat should go back to the cat asylum? The keepers will look after it and find it a new family.': 'Który kot ma wrócić do schroniska? Opiekunowie zajmą się nim i znajdą mu nową rodzinę.',
+  '{n} is at the lake': (p) => `${p.n} jest nad jeziorem`,
+  'your only cat': (p) => sx(p, 'twoja jedyna kotka', 'twój jedyny kot'),
+  '{n} is your only cat. Adopt another cat first if you want to bring {n} back.': (p) => `${p.n} to ${sx(p, 'twoja jedyna kotka', 'twój jedyny kot')}. Jeśli chcesz ${sx(p, 'ją', 'go')} oddać, najpierw adoptuj innego kota.`,
+  'Bring {n} back?': (p) => `Czy ${p.n} na pewno ma wrócić do schroniska?`,
+  '{n} has lived with you for {count} days.': (p) => `${p.n} mieszka z tobą od ${pn(p.count, 'dnia', 'dni', 'dni')}.`,
+  '{n} only came to live with you today.': (p) => `${p.n} ${sx(p, 'zamieszkała', 'zamieszkał')} z tobą dopiero dzisiaj.`,
+  'At the cat asylum {n} gets a warm cage, food and a vet, and waits for a new family. You do not get the money back, but you can adopt {n} again later.': (p) => `W schronisku ${p.n} dostanie ciepłą klatkę, jedzenie i opiekę weterynarza i poczeka na nową rodzinę. Nie dostaniesz zwrotu pieniędzy, ale później możesz ${sx(p, 'ją', 'go')} znów adoptować.`,
+  'Bring {n} back': 'Oddaj do schroniska',
+  '{n} stays at home': (p) => `${p.n} zostaje w domu`,
+  '{n} went back to the cat asylum.': (p) => `${p.n} ${sx(p, 'wróciła', 'wrócił')} do schroniska.`,
+  '{n} is back at the cat asylum. The keepers will take good care of {n}.': (p) => `${p.n} jest z powrotem w schronisku. Opiekunowie dobrze się ${sx(p, 'nią', 'nim')} zajmą.`,
+  '{n} used to live with you.': (p) => `${p.n} ${sx(p, 'mieszkała', 'mieszkał')} kiedyś u ciebie.`,
 };
 
 // English entries that need plurals.
@@ -637,4 +652,5 @@ export const EN = {
   'next birthday in {count} days': (p) => `next birthday in ${p.count} day${p.count === 1 ? '' : 's'}`,
   'Your house fits <b>{cap} cats</b> and you have {count}. Every new room makes space for one more cat, up to {max}. You have {money}.': (p) => `Your house fits <b>${p.cap} cat${p.cap === 1 ? '' : 's'}</b> and you have ${p.count}. Every new room makes space for one more cat, up to ${p.max}. You have ${p.money}.`,
   '*sniff sniff* (exploring)': '*sniff sniff*',
+  '{n} has lived with you for {count} days.': (p) => `${p.n} has lived with you for ${p.count} day${p.count === 1 ? '' : 's'}.`,
 };
