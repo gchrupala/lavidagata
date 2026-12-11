@@ -4,6 +4,7 @@ export const RULES = {
   startMoney: 1000,
   dailyIncome: 200,
   maxCatPrice: 895,
+  dreamCatPrice: 2000, // a cat made to order at the asylum
   vetInterval: 15, // days between required vet visits
   daysPerYear: 30, // the cat ages one year every 30 days
   missionReward: 50,

@@ -1,6 +1,6 @@
 // Kocie dni: scenes, UI and player actions.
-import { RULES, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
-import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor } from './cats.js';
+import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
+import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor, generateCat, designCat, dreamCoats, DREAM_EYES, DREAM_SIZES } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
   BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND,
@@ -285,7 +285,7 @@ function renderAsylum() {
       ${visiting ? `<p class="asylum-note">${t('You have {count} cats.', { count: S.cats.length })} ${t('Your house fits {cap}', { cap: capacity(S) })}${S.home.rooms.length < HOUSE_ROOMS.length ? ` (${t('build rooms at home to fit more')})` : ''}. ${t('{count} cats are waiting for a home.', { count: S.shelter.length })}</p>` : ''}
       <div class="corridor-wrap">
         <button class="walk walk-left" aria-label="${t('Walk left')}">${ICONS.back}</button>
-        <div class="corridor" id="corridor">${S.shelter.length ? S.shelter.map(cageHTML).join('') : `<p class="empty-cages">${t('All the cages are empty today. New cats arrive every few days.')}</p>`}</div>
+        <div class="corridor" id="corridor">${visiting ? dreamCageHTML() : ''}${S.shelter.length ? S.shelter.map(cageHTML).join('') : `<p class="empty-cages">${t('All the cages are empty today. New cats arrive every few days.')}</p>`}</div>
         <button class="walk walk-right" aria-label="${t('Walk right')}">${ICONS.fwd}</button>
       </div>
       <p class="hint">${t('Scroll or use the arrows to walk past the cages. Click a cat to meet it.')}</p>
@@ -301,6 +301,7 @@ function renderAsylum() {
   corridor.addEventListener('click', (e) => {
     const cage = e.target.closest('.cage');
     if (!cage) return;
+    if (cage.id === 'dream-cage') return dreamCat();
     const cat = S.shelter.find((c) => String(c.id) === cage.dataset.id);
     if (cat) inspectCat(cat, cage);
   });
@@ -346,6 +347,7 @@ function confirmReturn(cat) {
 function returnCat(cat) {
   S.cats = S.cats.filter((c) => c.id !== cat.id);
   const back = { ...cat, returned: S.day, mood: 'calm' };
+  back.price = Math.min(back.price || 0, RULES.maxCatPrice);
   delete back.daily;
   delete back.away;
   S.shelter.unshift(back);
@@ -357,6 +359,124 @@ function returnCat(cat) {
   toast(t('{n} is back at the cat asylum. The keepers will take good care of {n}.', catP(cat)), 'info');
   const cage = $(`.cage[data-id="${cat.id}"]`);
   if (cage) { cage.classList.add('just-back'); cage.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+}
+
+// ---------------------------------------------------------------------------
+// Dream cat: pay the asylum to find a cat exactly as you want it.
+// ---------------------------------------------------------------------------
+const DREAM_DEFAULT = { breed: 'Mixed', coat: 'tabbyGinger', eyes: '#9bc53d', sex: 'f', ageYears: 0, size: 'average', personality: 'sweet' };
+const DREAM_TABS = [['breed', 'Breed'], ['coat', 'Colours'], ['body', 'Age and sex'], ['personality', 'Personality']];
+const PERSONALITY_MOOD = { aggressive: 'hiss', sweet: 'purr', shy: 'calm', brave: 'calm', playful: 'happy', lazy: 'sleep', curious: 'happy' };
+
+function dreamCageHTML() {
+  const sil = designCat({ id: 0 }, { ...DREAM_DEFAULT, ageYears: 3 });
+  return `
+    <button class="cage dream-cage" id="dream-cage" aria-label="${t('Dream cat')}">
+      <div class="cage-inner">
+        <div class="dream-sign">${t('Dream cat')}</div>
+        <div class="cage-cat dream-sil" style="--s:1">${catSVG(sil, 'calm', 'ds')}</div>
+        <b class="dream-q">?</b><i class="dream-star s1">✦</i><i class="dream-star s2">✦</i><i class="dream-star s3">✦</i>
+      </div>
+      <div class="plate">${euro(RULES.dreamCatPrice)}</div>
+    </button>`;
+}
+
+function dreamCat() {
+  if (S.cats.length >= capacity(S)) return houseFull();
+  const used = new Set([...S.shelter, ...S.cats].map((c) => c.name).filter(Boolean));
+  const base = generateCat(used);
+  const o = { ...DREAM_DEFAULT };
+  const price = RULES.dreamCatPrice;
+  let tab = 'breed';
+  const make = (over = {}) => designCat(base, { ...o, ...over });
+  const thumb = (k, v, label, cat, mood, i) => `<button class="look-thumb ${o[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${o[k] === v}"><span class="lt-pic">${catSVG(cat, mood, `d${k}${i}`)}</span><small>${label}</small></button>`;
+  const chips = (k, list) => `<div class="dream-chips">${list.map(([v, label]) => `<button class="${o[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${o[k] === v}">${label}</button>`).join('')}</div>`;
+  const row = (label, body) => `<div class="look-row"><span>${label}</span>${body}</div>`;
+  const body = () => {
+    if (tab === 'breed') {
+      return row(t('Breed'), `<div class="look-thumbs">${Object.keys(BREEDS).map((b, i) => {
+        const coats = dreamCoats(b);
+        return thumb('breed', b, h(t(b)), make({ breed: b, coat: coats.includes(o.coat) ? o.coat : coats[0] }), 'calm', i);
+      }).join('')}</div>`);
+    }
+    if (tab === 'coat') {
+      return row(t('Coat'), `<div class="look-thumbs">${dreamCoats(o.breed).map((c, i) => thumb('coat', c, h(t(COATS[c].label)), make({ coat: c }), 'calm', i)).join('')}</div>`)
+        + row(t('Eyes'), `<div class="swatches">${DREAM_EYES.map(([v, label]) => `<button class="swatch ${v === 'odd' ? 'odd' : ''} ${o.eyes === v ? 'on' : ''}" data-k="eyes" data-v="${v}" style="--c:${v}" title="${t(label)}" aria-label="${t(label)}"></button>`).join('')}</div>`);
+    }
+    if (tab === 'body') {
+      return row(t('Sex'), chips('sex', [['f', `♀ ${t('Female')}`], ['m', `♂ ${t('Male')}`]]))
+        + row(t('Age'), `<div class="dream-age"><input type="range" id="dream-age" min="0" max="14" step="1" value="${o.ageYears}" aria-label="${t('Age')}"><b id="dream-age-l">${ageLabel(make())}</b></div>`)
+        + row(t('Size'), chips('size', DREAM_SIZES.map(([v, label]) => [v, t(label)])));
+    }
+    const cat = make();
+    return row(t('Personality'), `<div class="look-thumbs">${Object.keys(PERSONALITIES).map((k, i) => thumb('personality', k, t(PERSONALITIES[k].label, catP(cat)), make({ personality: k }), PERSONALITY_MOOD[k], i)).join('')}</div>`);
+  };
+  const preview = () => {
+    const cat = make();
+    return `<div class="dream-pic" style="--s:${cat.size}">${catSVG(cat, 'happy', 'dp')}</div>
+      <p class="dream-cap">${raceLabel(cat)}<br>${ageLabel(cat)} · ${cat.sex === 'f' ? '♀' : '♂'} · ${t(PERSONALITIES[cat.personality].label, catP(cat))}</p>`;
+  };
+  const m = modal(`
+    <h2>${t('Your dream cat')}</h2>
+    <p class="small muted">${t('Tell the keepers about your dream cat, and they will find it for you in cat asylums all over the country.')}</p>
+    <div class="look">
+      <div class="look-preview dream-preview" id="dream-preview">${preview()}</div>
+      <div class="look-side">
+        <div class="look-tabs" role="tablist">${DREAM_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
+        <div class="look-controls" id="dream-controls">${body()}</div>
+      </div>
+    </div>
+    <div class="name-row dream-name">
+      <input id="dream-name" maxlength="16" placeholder="${pick(NAMES)}" autocomplete="off" aria-label="${t('Name')}">
+      <button class="btn ghost" id="dream-dice">${t('Suggest')}</button>
+    </div>
+    <div class="row-between look-actions">
+      <span class="dream-price">${t('Price: {price}', { price: euro(price) })}<small>${t('You have {money}', { money: euro(S.money) })}</small></span>
+      <span><button class="btn ghost" data-close>${t('Back')}</button> <button class="btn primary" id="dream-ok">${t('Adopt for {price}', { price: euro(price) })}</button></span>
+    </div>`, { cls: 'look-modal dream-modal' });
+  const controls = m.querySelector('#dream-controls');
+  const redraw = (keepScroll = true) => {
+    const y = controls.scrollTop;
+    m.querySelector('#dream-preview').innerHTML = preview();
+    controls.innerHTML = body();
+    m.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    if (keepScroll) controls.scrollTop = y;
+  };
+  m.addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-tab]');
+    if (tb) { tab = tb.dataset.tab; redraw(false); return; }
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
+    const k = b.dataset.k, v = b.dataset.v;
+    o[k] = v;
+    if (k === 'breed') {
+      const coats = dreamCoats(v);
+      if (!coats.includes(o.coat)) o.coat = coats[0];
+      if (BREEDS[v].eyes) o.eyes = BREEDS[v].eyes[0];
+    }
+    redraw();
+  });
+  m.addEventListener('input', (e) => {
+    if (e.target.id !== 'dream-age') return;
+    o.ageYears = +e.target.value;
+    m.querySelector('#dream-preview').innerHTML = preview();
+    m.querySelector('#dream-age-l').textContent = ageLabel(make());
+  });
+  const input = m.querySelector('#dream-name');
+  m.querySelector('#dream-dice').onclick = () => { input.value = pick(NAMES); };
+  m.querySelector('#dream-ok').onclick = () => {
+    if (S.money < price) return toast(t('You need {price} but have {money}.', { price: euro(price), money: euro(S.money) }), 'warn');
+    if (S.cats.length >= capacity(S)) return houseFull();
+    const name = input.value.trim().slice(0, 16) || input.placeholder;
+    const c = adoptCat(S, make(), name);
+    notify(S, t('You adopted {n}, your dream cat.', catP(c, { n: name })), 'good');
+    save(S);
+    closeModal();
+    toast(t('The keepers found <b>{n}</b>, your dream cat! {n} is coming home with you.', catP(c)), 'good');
+    confetti(80);
+    arriving = c.id;
+    go('home');
+  };
 }
 
 function moodText(mood) {
@@ -2585,7 +2705,7 @@ function catCard(cat) {
   return `<div class="cat-card">
       <div class="cat-card-art">${catSVG(cat, cat.sick ? 'sick' : 'calm', `b${cat.id}`)}</div>
       <dl>
-        <dt>${t('Name')}</dt><dd>${h(cat.name)} <span class="sex" title="${t(cat.sex === 'f' ? 'Female' : 'Male')}">${cat.sex === 'f' ? '♀' : '♂'}</span></dd>
+        <dt>${t('Name')}</dt><dd>${h(cat.name)} <span class="sex" title="${t(cat.sex === 'f' ? 'Female' : 'Male')}">${cat.sex === 'f' ? '♀' : '♂'}</span>${cat.dream ? ` <span class="dream-tag" title="${t('Dream cat')}">✦ ${t('Dream cat')}</span>` : ''}</dd>
         <dt>${t('Age')}</dt><dd>${ageLabel(cat)} · ${t('next birthday in {count} days', { count: daysToBirthday })}</dd>
         <dt>${t('Race')}</dt><dd>${raceLabel(cat)}</dd>
         <dt>${t('Personality')}</dt><dd>${t(PERSONALITIES[cat.personality].label, catP(cat))}</dd>

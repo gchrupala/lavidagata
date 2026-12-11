@@ -68,6 +68,35 @@ function makePatches(c) {
   return [];
 }
 
+// A dream cat, made to order at the asylum (see dreamCat in main.js). `base` is a
+// generated cat that supplies the id and the hidden facts the vet finds.
+export const DREAM_EYES = [['#5aa9e6', 'Blue'], ['#9bc53d', 'Green'], ['#e8c547', 'Yellow'], ['#d9a62e', 'Amber'], ['#d98a2e', 'Copper'], ['odd', 'Odd eyes']];
+export const DREAM_SIZES = [['small', 'Small', 0], ['average', 'Average', 0.5], ['big', 'Big', 1]];
+export const dreamCoats = (breed) => (breed === 'Mixed' ? Object.keys(COATS).filter((k) => k !== 'hairless') : BREEDS[breed].coats);
+const dreamPatches = {};
+export function designCat(base, o) {
+  const b = BREEDS[o.breed];
+  const f = (DREAM_SIZES.find(([k]) => k === o.size) || DREAM_SIZES[1])[2];
+  const sizeBase = b.size[0] + (b.size[1] - b.size[0]) * f;
+  const size = o.ageYears === 0 ? sizeBase * 0.72 : o.ageYears === 1 ? sizeBase * 0.88 : sizeBase;
+  // Keep the same patches while the coat stays the same, so the preview does not flicker.
+  if (!dreamPatches[o.coat]) dreamPatches[o.coat] = makePatches(COATS[o.coat]);
+  return {
+    ...base,
+    breed: o.breed,
+    coat: o.coat,
+    eyes: o.eyes === 'odd' ? ['#5aa9e6', '#e8c547'] : [o.eyes, o.eyes],
+    sex: o.sex,
+    ageYears: o.ageYears,
+    personality: o.personality,
+    size: +size.toFixed(2),
+    patches: dreamPatches[o.coat],
+    price: RULES.dreamCatPrice,
+    dream: true,
+    hidden: { ...(base.hidden || {}), scars: null, sickRisk: 'low' },
+  };
+}
+
 export function generateShelter() {
   const used = new Set();
   return Array.from({ length: RULES.shelterSize }, () => generateCat(used));
