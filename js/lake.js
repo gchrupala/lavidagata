@@ -8,7 +8,7 @@ import {
   HERON, DUCKLING, DRAGONFLY, BUTTERFLY, SWAN, KINGFISHER, TURTLE, BOAT, LOG, WILLOW, DOG, BOBBER, STONE, RAINBOW, ROD,
   fishSVG, BOOT, WEED, TREASURE_ART, SPARKLE, BREAD, ISLAND, SOS_MAP, OAR,
 } from './lake-art.js';
-import { NAMES } from './data.js';
+import { NAMES, itemById } from './data.js';
 import { save, notify, track, capacity, adoptCat } from './state.js';
 import { $, every, later, onCleanup, burst, modal, closeModal, toast, confetti, sceneEl } from './ui.js';
 import { chance, clamp, rand, randInt, pick, pickWeighted, euro, escapeHtml as h } from './util.js';
@@ -825,6 +825,7 @@ function lakeRescue(cat, act, panel) {
 // ---------------------------------------------------------------------------
 const STORIES = {
   sailor: {
+    who: 'Captain Bartek',
     once: true, money: 150,
     look: { hair: 'short', hairColor: '#e8e6e3', skin: '#e8b48c', face: 'grin', glasses: 'none', topStyle: 'long', pattern: 'stripes', top: '#3a4f8f', bottom: 'trousers', bottomColor: '#2f3a4a', shoes: 'boots', shoeColor: '#3b2f2a', hat: 'cap', accent: '#3a4f8f' },
     line: 'Captain Bartek is stranded on the little island.',
@@ -833,6 +834,7 @@ const STORIES = {
     thanks: 'Back on the shore, Captain Bartek shakes your hand. "Thank you, sailor! This is for your cats." (+{money})',
   },
   professor: {
+    who: 'Professor Zofia',
     once: true, money: 100,
     look: { hair: 'wavy', hairColor: '#8a8fa8', skin: '#f2c9a4', face: 'lashes', glasses: 'round', topStyle: 'jacket', pattern: 'plain', top: '#6a8f5c', bottom: 'skirt', bottomColor: '#c9a35a', shoes: 'boots', shoeColor: '#6b4226', hat: 'sunhat', accent: '#5aae7a' },
     line: 'Professor Zofia is stranded on the little island.',
@@ -841,12 +843,66 @@ const STORIES = {
     thanks: 'Professor Zofia thanks you a hundred times. "Take this for your trouble. And I will name the next heron chick after you!" (+{money})',
   },
   granny: {
+    who: 'Grandma Hela',
     once: true, money: 80, kitten: true,
     look: { hair: 'topknot', hairColor: '#e8e6e3', skin: '#fbe0c8', face: 'rosy', glasses: 'square', topStyle: 'dress', pattern: 'flower', top: '#9a6ad0', bottom: 'maxi', bottomColor: '#9a6ad0', shoes: 'flats', shoeColor: '#3b2f2a', hat: 'none', accent: '#f28bb6' },
     line: 'Grandma Hela and her cat are stranded on the little island.',
     note: 'Dear finder, I rowed to the island to pick blueberries with my cat Pierożek, and the boat drifted away. We are fine, but my knees are not what they were. Could you fetch us? — Grandma Hela',
     board: 'Grandma Hela climbs in with her basket of blueberries, and Pierożek jumps in after her.',
     thanks: 'Back on the shore, Grandma Hela gives you {money} and a jar of blueberry jam. "And Pierożek\'s daughter had kittens. Would one of them like a home with you?"',
+  },
+  kids: {
+    who: 'Ola and Antek', once: true, money: 60, item: 'toy-mouse', kid: true,
+    news: 'Ola and Antek were rescued from the island. Their parents gave you {money}.',
+    looks: [
+      { hair: 'pigtails', hairColor: '#e2b25c', skin: '#fde7d6', face: 'freckles', glasses: 'none', topStyle: 'tee', pattern: 'stripes', top: '#3a4f8f', bottom: 'shorts', bottomColor: '#c0504d', shoes: 'sneakers', shoeColor: '#f4f1ea', hat: 'bow', accent: '#e0453a' },
+      { hair: 'spiky', hairColor: '#6b4226', skin: '#f2c9a4', face: 'grin', glasses: 'none', topStyle: 'tank', pattern: 'stripes', top: '#c0504d', bottom: 'overalls', bottomColor: '#4a6fa5', shoes: 'wellies', shoeColor: '#f6d55c', hat: 'none', accent: '#3b3b3b' },
+    ],
+    line: 'Ola and Antek are stranded on the little island.',
+    note: 'AHOY!!! We are pirates and our raft sailed away without us. We have found NO treasure and we are getting hungry. Please rescue us before tea time! — Captain Ola and Captain Antek (age 8)',
+    board: 'Ola and Antek jump into your boat. "Full speed ahead, matey!"',
+    thanks: 'Their mum and dad run down to the shore and hug them tight. They give you {money}, and Ola and Antek give your cats a toy mouse from their pirate chest.',
+  },
+  singer: {
+    who: 'Lola Star', once: true, money: 250,
+    look: { hair: 'long', hairColor: '#f28bb6', skin: '#d9a77c', face: 'lashes', glasses: 'hearts', topStyle: 'puff', pattern: 'star', top: '#9a6ad0', bottom: 'tutu', bottomColor: '#e8708a', shoes: 'boots', shoeColor: '#f4f1ea', hat: 'crown', accent: '#ffd166' },
+    line: 'The singer Lola Star is stranded on the little island.',
+    note: 'Darling, whoever you are: we filmed my new music video on the lake, and the crew sailed home without me! My swan pedalo has a flat swan. Save me and I will sing for you! — Lola Star ★',
+    board: 'Lola Star steps into your boat and sings all the way back. The ducks join in.',
+    thanks: 'On the shore, Lola Star signs your hat and gives you {money}. "My next song is going to be about you and your cats!"',
+  },
+  camper: {
+    who: 'Uncle Rysio', once: true, money: 30, item: 'furn-swing',
+    look: { hair: 'curly', hairColor: '#a8642e', skin: '#e8b88f', face: 'grin', glasses: 'none', topStyle: 'hoodie', pattern: 'checks', top: '#c0504d', bottom: 'shorts', bottomColor: '#6a8f5c', shoes: 'sandals', shoeColor: '#6b4226', hat: 'beanie', accent: '#5aae7a' },
+    line: 'Uncle Rysio the camper is stranded on the little island.',
+    note: 'Hello out there! I came to camp on the island for one night. It has been three nights. The mosquitoes are winning, and my canoe is gone. Please come and get me. — Uncle Rysio',
+    board: 'Uncle Rysio climbs in with his tent, his frying pan and his garden hammock.',
+    thanks: 'On the shore, Uncle Rysio gives you {money} and his garden hammock. "I am done with camping. Let your cats nap in it!"',
+    thanksHave: 'On the shore, Uncle Rysio gives you {money}. "I am done with camping. Buy your cats something nice!"',
+  },
+  magician: {
+    who: 'The Great Bolko', once: true, money: 120, catnip: 5,
+    look: { hair: 'short', hairColor: '#1f1612', skin: '#c18a5e', face: 'grin', glasses: 'none', topStyle: 'jacket', pattern: 'star', top: '#3b3b3b', bottom: 'trousers', bottomColor: '#3b3b3b', shoes: 'flats', shoeColor: '#3b2f2a', hat: 'none', accent: '#e0453a' },
+    line: 'The Great Bolko, a magician, is stranded on the little island.',
+    note: 'Ladies and gentlemen! For my greatest trick I made myself vanish, and I was meant to appear on the other side of the lake. I appeared on the island instead. Please bring a boat. — The Great Bolko',
+    board: 'The Great Bolko bows, pulls a fish out of his sleeve for your cats and climbs in.',
+    thanks: 'On the shore, The Great Bolko makes {money} appear from behind your ear, and then a bag of magic catnip. Ta-daa!',
+  },
+  postman: {
+    who: 'Mr. Zdzisław the postman', once: true, money: 70, item: 'food-salmon',
+    look: { hair: 'buzz', hairColor: '#8a8fa8', skin: '#f2c9a4', face: 'plain', glasses: 'square', topStyle: 'long', pattern: 'plain', top: '#4f8fd6', bottom: 'trousers', bottomColor: '#2f3a4a', shoes: 'boots', shoeColor: '#3b2f2a', hat: 'cap', accent: '#f6d55c' },
+    line: 'Mr. Zdzisław the postman is stranded on the little island.',
+    note: 'Dear Sir or Madam, I took a shortcut across the lake in a rubber dinghy, and it went pop. The letters are dry, but I am not. Please collect one postman from the little island. — Zdzisław from the post office',
+    board: 'Mr. Zdzisław climbs in, holding his post bag high above the water.',
+    thanks: 'On the shore, Mr. Zdzisław gives you {money}, then finds a parcel in his bag with your name on it: salmon pâté for your cats!',
+  },
+  scout: {
+    who: 'Scout Kuba', once: true, money: 40, treats: 10, kid: true,
+    look: { hair: 'bangs', hairColor: '#4a2e1f', skin: '#b07a52', face: 'freckles', glasses: 'round', topStyle: 'tee', pattern: 'plain', top: '#6a8f5c', bottom: 'shorts', bottomColor: '#c9a35a', shoes: 'boots', shoeColor: '#6b4226', hat: 'sunhat', accent: '#f2a541' },
+    line: 'Scout Kuba is stranded on the little island.',
+    note: 'This is Scout Kuba. I was earning my map-reading badge, and my canoe drifted off while I was reading the map. I have a whistle, a torch and a compass, but no canoe. Over and out.',
+    board: 'Scout Kuba salutes and climbs in. "I will be the lookout!"',
+    thanks: 'On the shore, Scout Kuba gives you {money} from his scout troop and a packet of cat treats from his rucksack. "Scouts always help, and so do you!"',
   },
   cat: {
     cat: true,
@@ -856,6 +912,8 @@ const STORIES = {
     thanks: 'Back on the shore, Ania from the yellow cottage runs up and claps. The cat won\'t leave your side.',
   },
 };
+
+const looksOf = (st) => st.looks || (st.look ? [st.look] : []);
 
 function makeIslandCat(kitten = false, name = null) {
   const used = new Set([...S.cats, ...S.shelter].map((c) => c.name).filter(Boolean));
@@ -894,9 +952,10 @@ function showLetter(fresh) {
 
 function islandHTML() {
   const sos = S.lake.sos, st = STORIES[sos.story];
-  const who = st.look ? `<i class="li-person">${ownerSVG(st.look, 'wave')}</i>` : '';
+  const looks = looksOf(st);
+  const who = looks.map((l) => `<i class="li-person${st.kid ? ' kid' : ''}">${ownerSVG(l, 'wave')}</i>`).join('');
   const cat = sos.cat ? `<i class="li-cat" style="--s:${sos.cat.size}">${catSVG(sos.cat, 'calm', 'isl')}</i>` : '';
-  return `<div class="lk-island" data-tap="island" role="button" aria-label="${t('Row to the island')}">${ISLAND}<div class="li-who">${who}${cat}</div><b class="li-help">${t('HELP!')}</b></div>`;
+  return `<div class="lk-island" data-tap="island" role="button" aria-label="${t('Row to the island')}">${ISLAND}<div class="li-who${looks.length > 1 ? ' two' : ''}">${who}${cat}</div><b class="li-help">${t('HELP!')}</b></div>`;
 }
 
 function rowing() {
@@ -990,7 +1049,7 @@ function rowing() {
     const pass = boat.querySelector('.fb-pass');
     if (isl) isl.querySelector('.li-who').classList.add('boarding');
     later(700, () => {
-      pass.innerHTML = (st.look ? `<i class="pp-person">${ownerSVG(st.look)}</i>` : '') + (sos.cat ? `<i class="pp-cat">${catSVG(sos.cat, 'happy', 'boat')}</i>` : '');
+      pass.innerHTML = looksOf(st).map((l, i) => `<i class="pp-person${i ? ' p2' : ''}${st.kid ? ' kid' : ''}">${ownerSVG(l)}</i>`).join('') + (sos.cat ? `<i class="pp-cat">${catSVG(sos.cat, 'happy', 'boat')}</i>` : '');
       if (isl) { isl.querySelector('.li-who').innerHTML = ''; isl.querySelector('.li-help').remove(); }
       msg(t(st.board));
       burst(scene, boat.getBoundingClientRect().left - scene.getBoundingClientRect().left + boat.clientWidth / 2, boat.offsetTop, HEART, 'heart', 4);
@@ -1020,21 +1079,31 @@ function finishRescue() {
   S.lake.sos = null;
   S.lake.rescued.push(sos.story);
   track(S, 'islandRescues');
-  if (st.money) { S.money += st.money; refresh(); }
+  // Rewards: money, and from some people a gift for the cats.
+  let money = st.money || 0, thanks = st.thanks, gotItem = false;
+  if (st.item) {
+    const it = itemById(st.item);
+    const have = it.kind === 'furniture' && (S.home.furniture.includes(it.id) || S.bag.includes(it.id));
+    if (have) { money += it.price; thanks = st.thanksHave || thanks; } else { S.bag.push(it.id); gotItem = true; }
+  }
+  if (st.treats) S.pantry.treats += st.treats;
+  if (st.catnip) S.pantry.catnip = (S.pantry.catnip || 0) + st.catnip;
+  if (money) { S.money += money; refresh(); }
   save(S);
   const sub = $('#lk-sub'); if (sub) sub.innerHTML = '';
   const isl = $('.lk-island', scene); if (isl) isl.classList.add('gone');
   const alertEl = $('.sos-alert'); if (alertEl) alertEl.remove();
   const panel = $('#lake-panel'); if (panel) panel.classList.remove('rowing');
-  const text = t(st.thanks, { money: euro(st.money || 0) });
+  const text = t(thanks, { money: euro(money) }) + (gotItem ? ` ${t('Your new things are in your bag: put them down at home.')}` : '');
   confetti(70);
   if (st.cat) {
     notify(S, t('You rescued a cat from the island in the lake.'), 'good');
     return offerCat(sos.cat, text);
   }
-  notify(S, t('{who} was rescued from the island and gave you {money}.', { who: t(sos.story === 'sailor' ? 'Captain Bartek' : sos.story === 'professor' ? 'Professor Zofia' : 'Grandma Hela'), money: euro(st.money) }), 'good');
+  notify(S, t(st.news || '{who} was rescued from the island and gave you {money}.', { who: t(st.who), money: euro(money) }), 'good');
+  const looks = looksOf(st);
   const m = modal(`<h2>${t('Rescued!')}</h2>
-    <div class="rescue-pic">${ownerSVG(st.look, 'wave')}${sos.cat ? `<i class="rp-cat">${catSVG(sos.cat, 'happy', 'rp')}</i>` : ''}</div>
+    <div class="rescue-pic${looks.length > 1 ? ' two' : ''}">${looks.map((l) => ownerSVG(l, 'wave')).join('')}${sos.cat ? `<i class="rp-cat">${catSVG(sos.cat, 'happy', 'rp')}</i>` : ''}</div>
     <p>${text}</p>
     <div class="row-end">${st.kitten ? `<button class="btn ghost" id="rs-no">${t('No, thank you')}</button><button class="btn primary" id="rs-kitten">${t('See the kitten')}</button>` : `<button class="btn primary" data-close>${t('Hooray!')}</button>`}</div>`, { cls: 'rescue-modal', onClose: () => go('lake') });
   if (st.kitten) {
