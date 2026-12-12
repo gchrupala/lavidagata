@@ -680,6 +680,10 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 @keyframes legSwing { from { transform: rotate(20deg); } to { transform: rotate(-20deg); } }
 .catwalk .tail { transform-origin: 52px 116px; animation: tailWag 1.2s ease-in-out infinite alternate; }
 @keyframes tailWag { from { transform: rotate(-6deg); } to { transform: rotate(8deg); } }
+.real-walk { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.real-walk img { position: absolute; left: 0; top: 0; width: 1600%; height: 100%; max-width: none; animation: realWalk var(--cycle, .55s) steps(16) infinite; }
+@keyframes realWalk { to { transform: translateX(-100%); } }
+.actor.zoomies .real-walk img { animation-duration: .3s; }
 .actor.behind { z-index: 5; }
 .actor.on-sofa { bottom: 100px; z-index: 7; transition-duration: .35s !important; }
 .actor.on-shelf { bottom: 272px; transition-duration: .4s !important; }

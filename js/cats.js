@@ -123,6 +123,7 @@ export const moodFor = (cat) => {
 // SVG drawing, all in a 200x200 viewBox with the ground at y = 186.
 //   catSVG(cat, mood)   front-facing sitting cat; mood 'sleep' draws it curled up
 //   catWalkSVG(cat)     side view with a walk cycle, facing right
+//   realWalkHTML()      the rendered tabby's walk cycle (sprite strip), for cats where hasRealWalk(cat)
 // mood: calm | purr | hiss | sleep | happy
 // ---------------------------------------------------------------------------
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -525,6 +526,16 @@ function catSleepSVG(cat, uid = '') {
   </g>
 </svg>`;
 }
+
+// ---- walking, rendered (test) -------------------------------------------------------------------
+// A furry 3D brown tabby rendered in Blender (art/blender-cat/walk.py): one walk cycle, 16 frames
+// side by side in one strip, cat facing right, feet on the same line as the SVG cats.
+// stride: how far the body travels per cycle, as a fraction of the frame width.
+// Add ?realcat to the URL to give every cat at home this walk.
+export const REAL_WALK = { src: 'img/cat-walk-tabby.webp', frames: 16, stride: 0.56 };
+const forceRealWalk = new URLSearchParams(globalThis.location?.search || '').has('realcat');
+export const hasRealWalk = (cat) => !!cat && (cat.coat === 'tabbyBrown' || forceRealWalk);
+export const realWalkHTML = () => `<div class="real-walk"><img src="${REAL_WALK.src}" alt="" draggable="false"></div>`;
 
 // ---- walking, side view (faces right; flip with CSS to walk left) ------------------------------
 export function catWalkSVG(cat, uid = '') {

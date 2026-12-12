@@ -77,10 +77,12 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | `js/i18n.js`, `js/lang/` | Translations: `t()` looks up the English text in the Polish dictionaries (`pl-*.js`); entries can be functions for plurals and the cat's sex |
 | `js/ui.js` | Shared UI helpers: modals, toasts, scene timers, floating effects, confetti |
 | `js/state.js` | Save/load (with migration of old saves), day clock and meal times, daily simulation, sickness, escapes, missions |
-| `js/cats.js` | Cat generation and procedural SVG drawing: sitting (with moods, including sick), walking (side view) and curled up asleep, with collars and bandages |
+| `js/cats.js` | Cat generation and procedural SVG drawing: sitting (with moods, including sick), walking (side view) and curled up asleep, with collars and bandages. Test: brown tabbies at home walk with a rendered sprite instead (`?realcat` gives it to every cat) |
 | `js/art.js` | Icons, furniture, decorations, shop items, vet tools, hand signals, people, the customisable owner, buildings, bathroom, garden, extra rooms (playroom, sunroom, attic, library), scaffold, cake, lake scenery (SVG with gradients) |
 | `js/data.js` | Rules, breeds, coats, personalities, illnesses, vet tools, shop items, buildable rooms, tricks, missions |
 | `img/` | Painted backgrounds (generated with an image model): intro, cat asylum, vet clinic, supermarket banner |
+| `img/cat-walk-tabby.webp` | Walk-cycle sprite strip (16 frames) of a furry 3D tabby, rendered with Blender by `art/blender-cat/walk.py` |
+| `art/` | Offline art scripts, not loaded by the game: a procedural cat portrait (`realistic-cat/`), a Blender sitting cat and the rigged walking cat (`blender-cat/`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA manifest, offline service worker, app icons |
 
 When you change files, bump `VERSION` in `sw.js` so installed copies pick up the update (and add new files to its `ASSETS` list).

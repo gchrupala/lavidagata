@@ -1,6 +1,6 @@
 // Kocie dni: scenes, UI and player actions.
 import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
-import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor, generateCat, designCat, dreamCoats, DREAM_EYES, DREAM_SIZES } from './cats.js';
+import { catSVG, catWalkSVG, hasRealWalk, realWalkHTML, REAL_WALK, ageLabel, shortAge, raceLabel, moodFor, generateCat, designCat, dreamCoats, DREAM_EYES, DREAM_SIZES } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
   BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND,
@@ -1667,7 +1667,7 @@ class Actor {
 
   redraw() {
     const c = this.cat;
-    this.el.querySelector('.cat-walk').innerHTML = catWalkSVG(c, `h${c.id}`);
+    this.el.querySelector('.cat-walk').innerHTML = hasRealWalk(c) ? realWalkHTML() : catWalkSVG(c, `h${c.id}`);
     const m = this.mood || (c.sick ? 'sick' : 'calm');
     this.mood = null;
     this.setMood(m);
@@ -1696,12 +1696,19 @@ class Actor {
   travelMs(x) {
     // Short trips at a stroll, long trips across rooms at a trot. Sick cats are slow.
     const d = Math.abs(x - this.x);
-    const ms = Math.max(350, Math.min(d / 0.25, 1200 + d / 0.7));
+    let ms = Math.max(350, Math.min(d / 0.25, 1200 + d / 0.7));
+    // The rendered walk is a real walking gait: keep it near walking pace.
+    if (hasRealWalk(this.cat)) ms = Math.max(ms, d / (0.17 * this.cat.size));
     return this.cat?.sick ? ms * 1.8 : ms;
   }
   moveTo(x, then) {
     const ms = this.travelMs(x);
     this.el.style.transitionDuration = `${ms}ms`;
+    if (hasRealWalk(this.cat)) {
+      // One cycle per stride, so the paws stay planted while the cat glides across.
+      const stridePx = REAL_WALK.stride * 150 * this.cat.size;
+      this.el.style.setProperty('--cycle', `${Math.max(300, stridePx / (Math.max(Math.abs(x - this.x), 1) / ms))}ms`);
+    }
     this.el.classList.add('walking');
     this.el.classList.toggle('limp', this.cat?.sick === 'paw' || this.cat?.bandage > 0);
     this.el.classList.toggle('flip', x < this.x);
