@@ -28,8 +28,10 @@ How the cat is built:
 - Each front upper arm is skinned the same way, between the shoulder blade
   (which pivots about its top on the chest) and the humerus, so the shoulder
   stays part of the chest and the elbow swings beneath it.
-- The toes fold back while a paw is carried and flatten before it lands. All
-  four paws have the toes marked.
+- The toes lie flat in stance. While a paw is carried, the toe joint eases from
+  its lift-off bend to nearly straight and back to its touch-down bend, so the
+  paw turns with the foot rather than on its own. The front wrist folds a little
+  less than in the 3D rig. All four paws have the toes marked.
 - The head is drawn side on: a round skull, a short nose with a slight stop, a
   whisker pad and a small chin, a big eye near the front, and broad ears set
   towards the back.

@@ -27,6 +27,10 @@ from riv import Riv, color  # noqa: E402
 # short, which put the knee low, below the belly, with the shin lying almost flat;
 # here the knee rides up at the flank and the shin slopes down to a clear hock.
 W.L_FEM, W.L_TIB = 1.42, 1.92
+# The front wrist folds less in the swing than in the 3D rig (-150), so the paw does not
+# flip right over.
+W.SWING_MID["F"] = (W.SWING_MID["F"][0], -130.0)
+CURL = {"H": 0.15, "F": 0.10}             # toe bend (radians) while a paw is carried
 KT = W.L_TIB / 1.75                       # the shin outline was drawn for a 1.75 tibia
 
 S, OX, GY = 16.0, 90.0, 184.0       # px per rig unit, x of rig origin, ground line
@@ -496,6 +500,14 @@ def build(coat="tabbyBrown"):
     def put(obj, prop, frame, v):
         series.setdefault((obj, prop), []).append((frame, v))
 
+    # foot angles at lift-off and touch-down, where the toes lie flat
+    toe_ends = {}
+    for kind, side, off in W.FEET:
+        ends = []
+        for ph in (off + W.DUTY - 1e-6, off + 1.0):
+            _, _, _, e, pad = W.leg_pose(kind, off, ph % 1.0)
+            ends.append(sang(pad - e))
+        toe_ends[(kind, side)] = ends
     for frame in range(0, DUR + 1, KEY_EVERY):
         phase = (frame / DUR) % 1.0
         J, segs = W.pose(phase)
@@ -508,14 +520,19 @@ def build(coat="tabbyBrown"):
             nodes = legs[(kind, side)]
             a1, a2, a3 = sang(j - root), sang(e - j), sang(pad - e)
             u = (phase - off) % 1.0
-            # toes: flat on the ground in stance, carried in line with the foot in the swing
+            # toes: flat on the ground in stance. In the swing the toe joint eases from its
+            # lift-off bend to nearly straight (a slight curl), then to its touch-down bend,
+            # so the paw turns with the foot instead of spinning on its own.
             t_world = 0.0
             if u >= W.DUTY:
                 s = (u - W.DUTY) / (1 - W.DUTY)
-                rise = 0.3 if kind == "H" else 0.15     # front paws fold back quickly after lift-off
-                w = W.ss(min(1.0, s / rise)) * (1 - W.ss(max(0.0, (s - 0.65) / 0.35)))
-                curl = 0.75 if kind == "H" else 0.35    # toes curl under while the foot is carried
-                t_world = w * (a3 + curl)
+                rel_lo, rel_td = -toe_ends[(kind, side)][0], -toe_ends[(kind, side)][1]
+                rel_mid = CURL[kind]
+                if s < 0.5:
+                    rel = rel_lo + (rel_mid - rel_lo) * W.ss(min(1.0, s / 0.45))
+                else:
+                    rel = rel_mid + (rel_td - rel_mid) * W.ss(max(0.0, (s - 0.55) / 0.45))
+                t_world = a3 + rel
             rx, ry = P(root)
             put(nodes[0], "x", frame, rx); put(nodes[0], "y", frame, ry)
             put(nodes[0], "rotation", frame, a1)
