@@ -108,7 +108,7 @@ def head_matrix(B):
 # ---------------------------------------------------------------------------
 # ears (head-local shells, same construction as the sitting cat)
 # ---------------------------------------------------------------------------
-EAR_W, EAR_H = 0.37, 0.80
+EAR_W, EAR_H = 0.43, 0.92
 
 
 def ear_frame(s):
@@ -241,7 +241,7 @@ for s in (-1, 1):
     eb = bpy.context.active_object
     eb.name = f"Eye{s}"
     eb.data.shade_smooth()
-    gaze = normalize(HR0 @ np.array([0, -1, 0.02], np.float32) + np.array([0, -0.35, 0], np.float32))
+    gaze = normalize(HR0 @ np.array([0, -1, 0.02], np.float32) + np.array([0, -0.15, 0], np.float32))
     eb.rotation_euler = (-math.asin(float(np.clip(gaze[2], -1, 1))), 0, math.atan2(gaze[0], -gaze[1]))
     head_child(eb)
     eye_obs.append(eb)
@@ -256,7 +256,7 @@ zn = z / 0.095
 x = x * np.where(zn < 0, 1 + zn * 0.62, 1 - 0.08 * zn)
 z = np.minimum(z, 0.066 + 0.02 * (1 - (x / 0.138) ** 2))
 y = np.maximum(y, -0.050 + 0.10 * (x ** 2 + z ** 2))
-nw = to_world0(np.stack([x, y, z], -1) @ rotx(math.radians(14)).T + NOSE_C)
+nw = to_world0(W.head_warp(np.stack([x, y, z], -1) @ rotx(math.radians(14)).T + NOSE_C))
 for v, co in zip(nose.data.vertices, nw):
     v.co = co.tolist()
 nose.data.shade_smooth()
@@ -456,7 +456,7 @@ def fur_attributes(P, N):
     for j, pt in enumerate(PARTS):
         if pt.comb is not None:
             comb += Ws[:, j:j + 1] * pt.comb
-    Q = to_head0(P)
+    Q = W.head_unwarp(to_head0(P))
     N0h = np.array([0, -0.97, -0.15], np.float32)
     ch = normalize(Q - N0h)
     fore = smoothstep(0.10, 0.35, Q[:, 2])[:, None]
@@ -517,7 +517,11 @@ def fur_attributes(P, N):
     stripes = np.maximum(stripes, 0.9 * spine * (T("torso") + T("neck")) * smoothstep(-2.9, -2.2, P[:, 0]))
     neckl = smoothstep(0.15, 0.55, N[:, 0]) * (T("chestfront") + T("neck"))
     stripes = np.maximum(stripes, 0.8 * band(P[:, 2] * 1.7 + 0.15 * n2, 0.24) * neckl * smoothstep(3.2, 3.8, P[:, 2]))
-    stripes = np.maximum(stripes, 0.85 * band(P[:, 2] * 2.3 + 0.1 * n2, 0.24) * wLeg * smoothstep(0.5, 0.8, P[:, 2]))
+    stripes = np.maximum(stripes, 0.75 * band(P[:, 2] * 2.3 + 0.25 * n2, 0.22) * wLeg * smoothstep(0.8, 1.3, P[:, 2])
+                         * (1 - 0.55 * smoothstep(0.4, 1.1, n3 + n2)))
+    # dark heel stripe up the back of each hind foot
+    wMet = sum(Ws[:, j] for j, pt in enumerate(PARTS) if pt.name.startswith("metH"))
+    stripes = np.maximum(stripes, 0.85 * wMet * smoothstep(-0.2, -0.55, N[:, 0]))
     stripes = np.maximum(stripes, 0.95 * band(tail_t * 6.5 + 0.05 * n2, 0.40) * wTail)
     stripes = np.maximum(stripes, wTail * smoothstep(0.86, 0.95, tail_t))
     phi = np.arctan2(Q[:, 0], Q[:, 2] + 0.9)
@@ -535,7 +539,7 @@ def fur_attributes(P, N):
     light = np.maximum(light, 0.35 * smoothstep(0.12, 0.05, eye_d) * smoothstep(0.03, 0.05, eye_d) * wH)
     light = np.maximum(light, 0.55 * under * (T("torso") + T("belly") + T("chestfront") + wThigh))
     light = np.maximum(light, 0.45 * smoothstep(0.3, 0.8, N[:, 0]) * T("chestfront") * smoothstep(3.6, 2.8, P[:, 2]))
-    light = np.maximum(light, 0.6 * wPaw)
+    light = np.maximum(light, 0.22 * wPaw)
     light = np.maximum(light, 0.45 * jaw[:, 0] * wH)
     light *= np.clip(1 + 0.25 * n2, 0, 1.2)
     col = col * (1 - light[:, None]) + C_CREAM * light[:, None]
@@ -836,7 +840,7 @@ def whisker(root_q, dir_q, length, droop, width):
     for i in range(n):
         t = i / (n - 1)
         q = root_q + dir_q * length * t + np.array([0, 0, -droop * t * t], np.float32)
-        sp.points[i].co = (*to_world0(q[None])[0].tolist(), 1)
+        sp.points[i].co = (*to_world0(W.head_warp(q[None]))[0].tolist(), 1)
         sp.points[i].radius = (1 - t) ** 1.2 * 0.92 + 0.08
     ob = bpy.data.objects.new("Whisker", cu)
     scene.collection.objects.link(ob)
