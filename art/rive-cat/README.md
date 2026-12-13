@@ -22,8 +22,11 @@ How the cat is built:
   blended between the pelvis and the femur by how far down the femur they lie
   (skinning, baked into vertex keys). The haunch keeps its place, and the knee
   swings out from under it. The thigh's outline goes under the shin and its fill
-  over it, so the back of the thigh runs on into the calf without a line at the
-  knee. The femur is shorter and the tibia longer than in the 3D rig, so the knee
+  over it, so there is no line at the knee. The buttock lies on the torso's
+  outline, and below it the back of the thigh is rebuilt in every pose as a
+  slightly bulging line from the seat bone to the calf, so it runs on into the
+  calf whether the leg is forward or back. The top of the near thigh fades out,
+  so the torso's stripes run on into it. The femur is shorter and the tibia longer than in the 3D rig, so the knee
   sits up at the flank.
 - Each front upper arm is skinned the same way, between the shoulder blade
   (which pivots about its top on the chest) and the humerus, so the shoulder

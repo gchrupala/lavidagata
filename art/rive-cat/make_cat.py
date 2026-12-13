@@ -142,9 +142,20 @@ SPINE = [(3.2, 5.0), (2.3, 5.06), (1.5, 4.9), (0.4, 4.82), (-0.7, 4.98), (-1.65,
 # thigh) by how far down the femur it lies, so the haunch keeps its place while the
 # knee swings. Points given as ("w", x, z) are rest-pose world points; ("f", u, v) are
 # femur-local (u along the femur from the hip, v towards the front).
-THIGH = [("w", -0.85, 4.25), ("w", -1.30, 4.66), ("w", -1.95, 4.78), ("w", -2.55, 4.60), ("w", -2.98, 4.42),
-         ("w", -3.06, 3.95), ("w", -2.88, 3.35), ("w", -2.25, 2.85), ("f", 1.28, -0.32), ("f", 1.58, -0.04),
-         ("f", 1.42, 0.28), ("f", 0.95, 0.48), ("f", 0.40, 0.60)]
+# The buttock follows the torso's outline (the same points), so the two lines lie on
+# each other. Below it the back of the thigh is the hamstrings: a bulging line from
+# the seat bone ("w") to the calf, ("t", u, v) tibia-local (u from the knee, v towards
+# the back), with ("m", t) points along it; it is rebuilt in every pose, so it runs
+# straight on into the calf whether the leg is forward or back.
+THIGH = [("w", -0.85, 4.25), ("w", -1.30, 4.66), ("w", -1.95, 4.80), ("w", -2.55, 4.74), ("w", -3.09, 4.54),
+         ("w", -3.17, 3.95), ("w", -3.03, 3.55), ("m", 0.33), ("m", 0.67), ("t", 0.80, 0.46),
+         ("f", 1.58, -0.04), ("f", 1.42, 0.28), ("f", 0.95, 0.48), ("f", 0.40, 0.60)]
+HAMSTRING_BULGE = 0.12
+# the outline is two open lines along the thigh's outline: the back (buttock, the back of
+# the thigh, on to the calf) and the front (from the calf round the knee and up the
+# flank). The top edge, inside the body, has none.
+THIGH_BACK = [4, 5, 6, 7, 8, 9]
+THIGH_FRONT = [9, 10, 11, 12, 13, 0]
 THIGH_BARS = [0.90, 1.20]                 # bars across the lower thigh at these femur positions
 HAUNCH_BARS = [-2.78, -2.36]              # and two arcs over the rump (x where they start)
 SHIN = [(x * KT if x > 0 else x, y) for x, y in
@@ -277,7 +288,8 @@ def _rest(kind):
         top, root, joint, _, _ = W.leg_pose(kind, OFFSET[kind], 0.0, rest=True)
         o, d, n = _bone_frame(root, joint)
         world = lambda q: np.array(q[1:]) if q[0] == "w" else o + q[1] * d + q[2] * n
-        pts = [world(q) for q in (THIGH if kind == "H" else UPPER)]
+        # ("t" and "m" points are not skinned: upper_geometry builds them in each pose)
+        pts = [world(q) if q[0] in "wf" else None for q in (THIGH if kind == "H" else UPPER)]
         bars = []
         if kind == "H":
             for u in THIGH_BARS:          # a band across the thigh, from behind it to in front of it
@@ -285,7 +297,7 @@ def _rest(kind):
                 a_, b_ = edge(-0.055), edge(0.055)
                 bars.append(a_ + b_[::-1])
             for x in HAUNCH_BARS:         # arcs over the rump, slanting forward as they run down
-                c = [np.array(p) for p in ((x, 4.9), (x + 0.10, 4.35), (x + 0.28, 3.8), (x + 0.50, 3.3))]
+                c = [np.array(p) for p in ((x + 0.03, 4.62), (x + 0.10, 4.35), (x + 0.28, 3.8), (x + 0.50, 3.3))]
                 bars.append([p + [-0.12, 0] for p in c] + [p + [0.12, 0] for p in c[::-1]])
             u0, span = 0.2, 1.1
         else:
@@ -299,7 +311,8 @@ def _rest(kind):
             bars.append([p - [w, 0] for p, w in zip(c, w_)] + [p + [w, 0] for p, w in zip(c[::-1], w_[::-1])])
             u0, span = 0.25, 0.95
         wt = lambda p: W.ss(min(1.0, max(0.0, (float(np.dot(p - o, d)) - u0) / span)))
-        _REST[kind] = (o, d, n, top, root, [(p, wt(p)) for p in pts], [[(p, wt(p)) for p in bar] for bar in bars])
+        _REST[kind] = (o, d, n, top, root, [(p, None if p is None else wt(p)) for p in pts],
+                       [[(p, wt(p)) for p in bar] for bar in bars])
     return _REST[kind]
 
 
@@ -317,9 +330,26 @@ def upper_geometry(kind, J, leg):
 
     def skin(p, w):
         u, v = float(np.dot(p - o0, d0)), float(np.dot(p - o0, n0))
-        return P((1 - w) * base(p) + w * (o + u * d + v * n))
+        return (1 - w) * base(p) + w * (o + u * d + v * n)
 
-    return [skin(p, w) for p, w in pts], [[skin(p, w) for p, w in bar] for bar in bars]
+    spec = THIGH if kind == "H" else UPPER
+    out = []
+    for q, (p, w) in zip(spec, pts):
+        if q[0] == "t":                 # on the calf: tibia-local, v towards the back
+            dt = (leg[3] - joint) / np.linalg.norm(leg[3] - joint)
+            out.append(joint + q[1] * dt - q[2] * np.array([-dt[1], dt[0]]))
+        else:
+            out.append(None if q[0] == "m" else skin(p, w))
+    for i, q in enumerate(spec):        # the hamstring line, bulging away from the knee
+        if q[0] == "m":
+            a = next(out[k] for k in range(i - 1, -1, -1) if spec[k][0] != "m")
+            b = next(out[k] for k in range(i + 1, len(spec)) if spec[k][0] != "m")
+            m = a + q[1] * (b - a)
+            nrm = np.array([-(b - a)[1], (b - a)[0]]) / np.linalg.norm(b - a)
+            if np.dot(nrm, m - joint) < 0:
+                nrm = -nrm
+            out[i] = m + HAMSTRING_BULGE * math.sin(math.pi * q[1]) * nrm
+    return [P(p) for p in out], [[P(skin(p, w)) for p, w in bar] for bar in bars]
 
 
 def upper_fill(kind, r, col, far):
@@ -330,8 +360,12 @@ def upper_fill(kind, r, col, far):
     n = len(THIGH if kind == "H" else UPPER)
     sh = r.add("Shape", 0, name=f"{kind}upper")
     ids = add_path(r, sh, [(0, 0)] * n)
-    # the torso's shading at the top, coat colour down to the knee or elbow
-    grad_fill(r, sh, P((0, 5.0)), P((0, 3.0)), [(0, top), (0.45, base), (1, base)])
+    # the torso's shading at the top, coat colour down to the knee or elbow. A near
+    # thigh fades out at its top, so the torso's stripes run on into it.
+    if kind == "H" and not far:
+        grad_fill(r, sh, P((0, 5.0)), P((0, 3.0)), [(0, (top, 0.0)), (0.22, top), (0.45, base), (1, base)])
+    else:
+        grad_fill(r, sh, P((0, 5.0)), P((0, 3.0)), [(0, top), (0.45, base), (1, base)])
     bar_ids = []
     if _rest(kind)[6]:
         bars = r.add("Shape", 0, name=f"{kind}upperbars")
@@ -342,14 +376,26 @@ def upper_fill(kind, r, col, far):
 
 
 def upper_line(kind, r, col, far, width):
-    """Outline of a thigh or upper arm; returns its vertex ids. It shows below, round
-    the knee or elbow, and fades out higher up, where the limb merges into the body."""
+    """Outline of a thigh or upper arm; returns (vertex id, outline index) pairs. It
+    shows below, round the knee or elbow, and fades out higher up, where the limb
+    merges into the body. A far limb is behind the torso, which hides its top, so
+    where it shows below the body its outline is crisp."""
     base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
-    ln = r.add("Shape", 0, name=f"{kind}upperline")
-    line_ids = add_path(r, ln, [(0, 0)] * len(THIGH if kind == "H" else UPPER))
-    fade = (P((0, 3.75)), P((0, 3.05))) if kind == "H" else (P((0, 3.55)), P((0, 2.95)))
-    stroke(r, ln, mix(LINE, base, LINE_MIX), width, fade=fade)
-    return line_ids
+    lc = mix(LINE, base, LINE_MIX)
+    if kind == "F":
+        ln = r.add("Shape", 0, name="Fupperline")
+        ids = add_path(r, ln, [(0, 0)] * len(UPPER))
+        stroke(r, ln, lc, width, fade=None if far else (P((0, 3.55)), P((0, 2.95))))
+        return list(zip(ids, range(len(UPPER))))
+    out = []
+    # the back line lies on the torso's outline at the buttock and takes over from it
+    for name, idx, fade in (("Hbackline", THIGH_BACK, (P((0, 4.45)), P((0, 4.15)))),
+                            ("Hfrontline", THIGH_FRONT, (P((0, 3.75)), P((0, 3.05))))):
+        ln = r.add("Shape", 0, name=name)
+        ids = add_path(r, ln, [(0, 0)] * len(idx), closed=False)
+        stroke(r, ln, lc, width, fade=None if far else fade)
+        out += list(zip(ids, idx))
+    return out
 
 
 def draw_upper(kind, r, col, far):
@@ -542,10 +588,12 @@ def build(coat="tabbyBrown"):
         for (kind, side), (outline_ids, line_ids2, bar_ids) in uppers.items():
             off = next(o for k, sd, o in W.FEET if k == kind and sd == side)
             outline, bars = upper_geometry(kind, J, W.leg_pose(kind, off, phase))
-            for ids in (outline_ids, line_ids2):
-                for vid, (x, y, rot, d) in zip(ids, smooth_vertices(outline, True)):
-                    put(vid, "vx", frame, x); put(vid, "vy", frame, y)
-                    put(vid, "vrotation", frame, rot); put(vid, "distance", frame, d)
+            sv = smooth_vertices(outline, True)
+            # the outline's vertices follow the fill's, so its lines lie on the fill's edge
+            for vid, i in list(zip(outline_ids, range(len(sv)))) + line_ids2:
+                x, y, rot, d = sv[i]
+                put(vid, "vx", frame, x); put(vid, "vy", frame, y)
+                put(vid, "vrotation", frame, rot); put(vid, "distance", frame, d)
             for ids, poly in zip(bar_ids, bars):
                 for vid, (x, y) in zip(ids, poly):
                     put(vid, "vx", frame, x); put(vid, "vy", frame, y)
