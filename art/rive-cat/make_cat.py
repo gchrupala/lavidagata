@@ -23,6 +23,12 @@ sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import walk_rig as W  # noqa: E402
 from riv import Riv, color  # noqa: E402
 
+# Hind leg proportions for the 2D cat. The 3D rig's femur was long and its tibia
+# short, which put the knee low, below the belly, with the shin lying almost flat;
+# here the knee rides up at the flank and the shin slopes down to a clear hock.
+W.L_FEM, W.L_TIB = 1.42, 1.92
+KT = W.L_TIB / 1.75                       # the shin outline was drawn for a 1.75 tibia
+
 S, OX, GY = 16.0, 90.0, 184.0       # px per rig unit, x of rig origin, ground line
 FPS, DUR, KEY_EVERY = 60, 60, 2      # one cycle per second at speed 1
 
@@ -133,12 +139,13 @@ SPINE = [(3.2, 5.0), (2.3, 5.06), (1.5, 4.9), (0.4, 4.82), (-0.7, 4.98), (-1.65,
 # knee swings. Points given as ("w", x, z) are rest-pose world points; ("f", u, v) are
 # femur-local (u along the femur from the hip, v towards the front).
 THIGH = [("w", -0.85, 4.25), ("w", -1.30, 4.66), ("w", -1.95, 4.78), ("w", -2.55, 4.60), ("w", -2.98, 4.42),
-         ("w", -3.06, 3.95), ("w", -2.88, 3.35), ("w", -2.20, 2.72), ("f", 1.50, -0.34), ("f", 1.86, -0.02),
-         ("f", 1.62, 0.34), ("f", 1.05, 0.52), ("f", 0.45, 0.62)]
-THIGH_BARS = [1.02, 1.36]                 # bars across the lower thigh at these femur positions
+         ("w", -3.06, 3.95), ("w", -2.88, 3.35), ("w", -2.25, 2.85), ("f", 1.28, -0.32), ("f", 1.58, -0.04),
+         ("f", 1.42, 0.28), ("f", 0.95, 0.48), ("f", 0.40, 0.60)]
+THIGH_BARS = [0.90, 1.20]                 # bars across the lower thigh at these femur positions
 HAUNCH_BARS = [-2.78, -2.36]              # and two arcs over the rump (x where they start)
-SHIN = [(-0.25, -0.30), (0.35, -0.34), (1.20, -0.24), (1.78, -0.17), (1.92, 0.02), (1.80, 0.24),
-        (1.15, 0.30), (0.55, 0.46), (0.05, 0.42)]
+SHIN = [(x * KT if x > 0 else x, y) for x, y in
+        [(-0.25, -0.30), (0.35, -0.34), (1.20, -0.24), (1.78, -0.17), (1.92, 0.02), (1.80, 0.22),
+         (1.25, 0.28), (0.70, 0.46), (0.15, 0.58), (-0.20, 0.40)]]
 MET = [(-0.12, -0.20), (0.65, -0.19), (1.30, -0.18), (1.42, 0.0), (1.30, 0.19), (0.65, 0.18),
        (0.05, 0.26), (-0.18, 0.18)]
 # front upper arm: skinned the same way, between the shoulder blade (top) and the humerus
@@ -151,13 +158,13 @@ FORE = [(-0.22, -0.32), (0.55, -0.27), (1.40, -0.20), (1.98, -0.19), (2.10, 0.0)
 MC = [(-0.12, -0.19), (0.30, -0.19), (0.60, -0.18), (0.72, 0.0), (0.60, 0.19), (0.30, 0.19),
       (-0.12, 0.19), (-0.20, 0.0)]
 # toes: drawn in the toes node, x forward along the ground when flat, y down
-TOES = [(-0.20, -0.23), (0.06, -0.24), (0.24, -0.18), (0.34, -0.06), (0.33, 0.07), (0.22, 0.14),
-        (0.0, 0.15), (-0.18, 0.11), (-0.26, -0.06)]
+TOES = [(-0.24, -0.26), (0.12, -0.24), (0.40, -0.12), (0.47, 0.03), (0.36, 0.13), (0.0, 0.15),
+        (-0.24, 0.10), (-0.32, -0.08)]
 # front paws are a little rounder
 TOES_F = [(-0.20, -0.24), (0.08, -0.25), (0.28, -0.19), (0.38, -0.06), (0.37, 0.07), (0.25, 0.15),
           (0.0, 0.16), (-0.20, 0.12), (-0.28, -0.06)]
 TOE_LINES = {"F": [[(0.15, -0.22), (0.18, -0.09)], [(0.28, -0.16), (0.31, -0.05)]],
-             "H": [[(0.12, -0.21), (0.15, -0.09)], [(0.24, -0.16), (0.27, -0.05)]]}
+             "H": [[(0.22, -0.21), (0.26, -0.08)], [(0.34, -0.14), (0.38, -0.03)]]}
 
 HEAD_K = 1.26
 # side view: round skull, a short nose with a slight stop, a whisker pad, a small chin
@@ -190,7 +197,11 @@ def leg_nodes(r, kind):
 
 
 def draw_leg(r, nodes, kind, col, far):
-    """Outlines of all pieces first, then the fills on top, so joints show no seams."""
+    """Outlines of all pieces first, then the fills on top, so joints show no seams.
+    The hind thigh takes part in this too: its outline goes under the shin's fill and
+    its fill on top of everything, so where the thigh crosses the shin there is no
+    line and the back of the thigh runs on into the calf. Returns the vertex ids of
+    the hind thigh to key (None for a front leg)."""
     root, mid, dist, toes = nodes
     pieces = ([(mid, SHIN), (dist, MET), (toes, TOES)] if kind == "H"
               else [(mid, FORE), (dist, MC), (toes, TOES_F)])
@@ -198,6 +209,9 @@ def draw_leg(r, nodes, kind, col, far):
     base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
     stripe = col["stripe"] if not far else mix(col["stripe"], "#000000", 0.25)
     paw = mix(base, col["belly"], 0.18)
+    thigh = None
+    if kind == "H":
+        line_ids = upper_line(kind, r, col, far, 3.2)
     for i, (node, pts) in enumerate(pieces):
         i += first
         sh = r.add("Shape", node, name=f"{kind}{i}line")
@@ -213,7 +227,7 @@ def draw_leg(r, nodes, kind, col, far):
     fills = [None] * first + fills
     node_of = [None] * first + [n for n, _ in pieces]
     # markings: bands across the shin/forearm and foot, clipped to each piece
-    bands = {1: [0.55, 1.05, 1.5] if kind == "H" else [0.7, 1.2, 1.65], 2: [0.45] if kind == "H" else []}
+    bands = {1: [0.55 * KT, 1.05 * KT, 1.5 * KT] if kind == "H" else [0.7, 1.2, 1.65], 2: [0.45] if kind == "H" else []}
     for i, us in bands.items():
         if not us:
             continue
@@ -232,6 +246,10 @@ def draw_leg(r, nodes, kind, col, far):
     for ln in TOE_LINES[kind]:
         add_path(r, sh, U(ln), closed=False)
     stroke(r, sh, mix(LINE, base, LINE_MIX), 1.0, 0.7)
+    if kind == "H":
+        ids, bar_ids = upper_fill(kind, r, col, far)
+        thigh = (ids, line_ids, bar_ids)
+    return thigh
 
 
 def _bone_frame(root, joint):
@@ -300,8 +318,8 @@ def upper_geometry(kind, J, leg):
     return [skin(p, w) for p, w in pts], [[skin(p, w) for p, w in bar] for bar in bars]
 
 
-def draw_upper(kind, r, col, far):
-    """The thigh or upper arm (fill, clipped bars, outline); returns the vertex ids to key."""
+def upper_fill(kind, r, col, far):
+    """Fill and clipped bars of a thigh or upper arm; returns their vertex ids."""
     base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
     top = col["top"] if not far else mix(col["top"], "#000000", 0.28)
     stripe = col["stripe"] if not far else mix(col["stripe"], "#000000", 0.25)
@@ -316,13 +334,24 @@ def draw_upper(kind, r, col, far):
         bar_ids = [add_path(r, bars, [(0, 0)] * len(b), sharp=tuple(range(len(b)))) for b in _rest(kind)[6]]
         fill(r, bars, stripe, 0.8)
         clip(r, bars, sh)
+    return ids, bar_ids
+
+
+def upper_line(kind, r, col, far, width):
+    """Outline of a thigh or upper arm; returns its vertex ids. It shows below, round
+    the knee or elbow, and fades out higher up, where the limb merges into the body."""
+    base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
     ln = r.add("Shape", 0, name=f"{kind}upperline")
-    line_ids = add_path(r, ln, [(0, 0)] * n)
-    # the outline shows below, round the knee or elbow, and fades out higher up,
-    # where the limb merges into the body
+    line_ids = add_path(r, ln, [(0, 0)] * len(THIGH if kind == "H" else UPPER))
     fade = (P((0, 3.75)), P((0, 3.05))) if kind == "H" else (P((0, 3.55)), P((0, 2.95)))
-    stroke(r, ln, mix(LINE, base, LINE_MIX), 1.6, fade=fade)
-    return ids, line_ids, bar_ids
+    stroke(r, ln, mix(LINE, base, LINE_MIX), width, fade=fade)
+    return line_ids
+
+
+def draw_upper(kind, r, col, far):
+    """The upper arm drawn over the rest of the front leg; returns the vertex ids to key."""
+    ids, bar_ids = upper_fill(kind, r, col, far)
+    return ids, upper_line(kind, r, col, far, 1.6), bar_ids
 
 
 def build(coat="tabbyBrown"):
@@ -349,8 +378,7 @@ def build(coat="tabbyBrown"):
 
     # --- far legs (behind the body) ---
     uppers = {}
-    draw_leg(r, legs[("H", +1)], "H", col, far=True)
-    uppers[("H", +1)] = draw_upper("H", r, col, far=True)
+    uppers[("H", +1)] = draw_leg(r, legs[("H", +1)], "H", col, far=True)
     draw_leg(r, legs[("F", +1)], "F", col, far=True)
     uppers[("F", +1)] = draw_upper("F", r, col, far=True)
 
@@ -393,8 +421,7 @@ def build(coat="tabbyBrown"):
     stroke(r, line, mix(LINE, col["base"], LINE_MIX), 1.6)
 
     # --- near legs (in front of the body), the haunch over the top of the hind leg ---
-    draw_leg(r, legs[("H", -1)], "H", col, far=False)
-    uppers[("H", -1)] = draw_upper("H", r, col, far=False)
+    uppers[("H", -1)] = draw_leg(r, legs[("H", -1)], "H", col, far=False)
     draw_leg(r, legs[("F", -1)], "F", col, far=False)
     uppers[("F", -1)] = draw_upper("F", r, col, far=False)
 

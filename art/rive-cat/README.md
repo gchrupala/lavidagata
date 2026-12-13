@@ -21,12 +21,15 @@ How the cat is built:
 - Each hind thigh is one shape from the rump to the knee. Its outline points are
   blended between the pelvis and the femur by how far down the femur they lie
   (skinning, baked into vertex keys). The haunch keeps its place, and the knee
-  swings out from under it.
+  swings out from under it. The thigh's outline goes under the shin and its fill
+  over it, so the back of the thigh runs on into the calf without a line at the
+  knee. The femur is shorter and the tibia longer than in the 3D rig, so the knee
+  sits up at the flank.
 - Each front upper arm is skinned the same way, between the shoulder blade
   (which pivots about its top on the chest) and the humerus, so the shoulder
   stays part of the chest and the elbow swings beneath it.
 - The toes fold back while a paw is carried and flatten before it lands. All
-  four paws are short and round, with the toes marked.
+  four paws have the toes marked.
 - The head is drawn side on: a round skull, a short nose with a slight stop, a
   whisker pad and a small chin, a big eye near the front, and broad ears set
   towards the back.
