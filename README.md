@@ -82,7 +82,7 @@ Plain HTML, CSS and JavaScript modules. There are no dependencies and no build s
 | `js/data.js` | Rules, breeds, coats, personalities, illnesses, vet tools, shop items, buildable rooms, tricks, missions |
 | `img/` | Painted backgrounds (generated with an image model): intro, cat asylum, vet clinic, supermarket banner |
 | `img/cat-walk-tabby.webp` | Walk-cycle sprite strip (16 frames) of a furry 3D tabby, rendered with Blender by `art/blender-cat/walk.py` |
-| `art/` | Offline art scripts, not loaded by the game: a procedural cat portrait (`realistic-cat/`), a Blender sitting cat and the rigged walking cat (`blender-cat/`) |
+| `art/` | Offline art scripts, not loaded by the game: a procedural cat portrait (`realistic-cat/`), a Blender sitting cat and the rigged walking cat (`blender-cat/`), and a rigged 2D walking cat written as a Rive file (`rive-cat/`) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA manifest, offline service worker, app icons |
 
 When you change files, bump `VERSION` in `sw.js` so installed copies pick up the update (and add new files to its `ASSETS` list).

@@ -1,0 +1,30 @@
+# Rive cat walk
+
+A rigged 2D tabby with a looping walk, written straight to a Rive runtime file
+(`cat-walk.riv`) by a script, without the Rive editor.
+
+- `riv.py`: a small writer for the `.riv` binary format (format 7). Type and
+  property keys are taken from the generated definitions in Rive's open-source
+  runtimes.
+- `make_cat.py`: builds the cat and its `walk` animation.
+  `python3 make_cat.py cat-walk.riv [tabbyBrown|tabbyGrey|tabbyGinger]`
+- `preview.html`: plays the file with the official web runtime
+  (`@rive-app/canvas`); serve this folder over HTTP and open it.
+
+How the cat is built:
+
+- Each leg is a chain of Rive nodes: thigh or upper arm, shin or forearm,
+  foot, toes. The nodes' rotations are keyed, so the pieces turn at their joints.
+- The joint angles come from the gait solver of the Blender walk cycle
+  (`../blender-cat/walk_rig.py`): a walking gait with the paws planted during
+  stance and keyed swing poses.
+- The tail is one path whose vertices are keyed every other frame.
+- The body and head bob and nod slightly.
+- Each leg draws all its outlines first and its fills on top, so the joints show
+  no seams.
+- Tabby markings are separate shapes clipped to the piece they sit on, so
+  recolouring the coat changes only a few fills.
+
+The animation is in place (a treadmill): the cat travels 5.2 rig units (83 px of
+the 200 px artboard) per cycle, so to keep the paws planted, move it across
+the screen by that much per loop.

@@ -1,0 +1,464 @@
+"""Build a rigged, animated 2D tabby as a Rive file (cat-walk.riv).
+
+Usage: python3 make_cat.py OUT.riv [coat]
+
+The cat is a cutout rig: each leg is a chain of Rive nodes (thigh/upper arm,
+shin/forearm, foot, toes) whose rotations are keyed, so pieces rotate at their
+joints. The joint angles come from the gait solver of the Blender walk cycle
+(../blender-cat/walk_rig.py): a lateral-sequence walk with the paws planted
+during stance (two-bone IK) and keyed swing poses. The tail is one path whose
+vertices are keyed every frame. Markings are separate shapes clipped to the
+piece they sit on, so the coat colours are a handful of fills.
+
+Artboard: 200 x 200, cat facing right, ground at y = 184 (like the game's SVG cats).
+Animation "walk": one stride cycle, 1 s at speed 1, looping.
+"""
+import math
+import sys
+
+import numpy as np
+
+sys.path.insert(0, __file__.rsplit("/", 2)[0] + "/blender-cat")
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+import walk_rig as W  # noqa: E402
+from riv import Riv, color  # noqa: E402
+
+S, OX, GY = 16.0, 90.0, 184.0       # px per rig unit, x of rig origin, ground line
+FPS, DUR, KEY_EVERY = 60, 60, 2      # one cycle per second at speed 1
+
+COATS = {
+    "tabbyBrown": dict(base="#a5825f", top="#8a6a4b", belly="#e4d1b0", stripe="#4f3a29",
+                       nose="#b9786d", eye="#b5c23f"),
+    "tabbyGrey": dict(base="#aeaeaa", top="#8f8f8b", belly="#e6e4de", stripe="#575755",
+                      nose="#c98c90", eye="#b5c23f"),
+    "tabbyGinger": dict(base="#eda05a", top="#d6863f", belly="#f6dfc0", stripe="#c4692a",
+                        nose="#d98a86", eye="#d9a62e"),
+}
+LINE = "#3a2a1e"
+LINE_MIX = 0.30          # outlines are LINE mixed into the fur colour, opaque
+
+
+def mix(a, b, t):
+    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))
+
+
+def P(p):
+    """Rig point (x, z up) -> artboard point (y down)."""
+    return (OX + S * p[0], GY - S * p[1])
+
+
+def sang(v):
+    """Screen angle of a rig direction vector."""
+    return math.atan2(-v[1], v[0])
+
+
+# ---------------------------------------------------------------------------
+# drawing helpers
+# ---------------------------------------------------------------------------
+
+def smooth_vertices(pts, closed=True, k=1.0, sharp=()):
+    """Catmull-Rom through pts: (x, y, rotation, distance) per vertex, None for corners."""
+    n = len(pts)
+    out = []
+    for i, (x, y) in enumerate(pts):
+        if i in sharp:
+            out.append((x, y, None, None))
+            continue
+        if closed:
+            a, b = pts[(i - 1) % n], pts[(i + 1) % n]
+        else:
+            a, b = pts[max(i - 1, 0)], pts[min(i + 1, n - 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        out.append((x, y, math.atan2(ty, tx), math.hypot(tx, ty) / 6 * k))
+    return out
+
+
+def add_path(r, shape, pts, closed=True, k=1.0, sharp=(), px=0.0, py=0.0):
+    p = r.add("PointsPath", shape, isClosed=closed, x=px, y=py)
+    ids = []
+    for x, y, rot, d in smooth_vertices(pts, closed, k, sharp):
+        if rot is None:
+            ids.append(r.add("StraightVertex", p, vx=x, vy=y))
+        else:
+            ids.append(r.add("CubicMirroredVertex", p, vx=x, vy=y, vrotation=rot, distance=d))
+    return ids
+
+
+def fill(r, shape, col, alpha=1.0):
+    f = r.add("Fill", shape)
+    r.add("SolidColor", f, colorValue=color(col, alpha))
+
+
+def grad_fill(r, shape, p0, p1, stops):
+    f = r.add("Fill", shape)
+    g = r.add("LinearGradient", f, startX=p0[0], startY=p0[1], endX=p1[0], endY=p1[1])
+    for pos, col in stops:
+        r.add("GradientStop", g, stopColor=color(*col) if isinstance(col, tuple) else color(col), position=pos)
+
+
+def stroke(r, shape, col, width, alpha=1.0, fade=None, cap=1):
+    s = r.add("Stroke", shape, thickness=width, cap=cap, join=1)
+    if fade is None:
+        r.add("SolidColor", s, colorValue=color(col, alpha))
+    else:   # fade = (p0, p1): transparent at p0, full at p1
+        g = r.add("LinearGradient", s, startX=fade[0][0], startY=fade[0][1], endX=fade[1][0], endY=fade[1][1])
+        r.add("GradientStop", g, stopColor=color(col, 0.0), position=0)
+        r.add("GradientStop", g, stopColor=color(col, alpha), position=1)
+
+
+def clip(r, shape, source):
+    r.add("ClippingShape", shape, sourceId=source, clipFillRule=0, clipVisible=True)
+
+
+def U(pts, k=S):
+    return [(u * k, v * k) for u, v in pts]
+
+
+# ---------------------------------------------------------------------------
+# geometry of the pieces (rig units; bone-local u along the bone, v to the
+# caudal side, i.e. local +y of a downward pointing Rive node)
+# ---------------------------------------------------------------------------
+
+TORSO = [(3.70, 5.05), (3.05, 5.02), (2.35, 5.08), (1.55, 4.92), (0.45, 4.84), (-0.70, 5.00),
+         (-1.65, 5.14), (-2.55, 4.95), (-3.05, 4.50), (-3.12, 3.95), (-2.75, 3.25), (-1.95, 2.95),
+         (-0.80, 2.66), (0.35, 2.84), (1.35, 2.74), (2.35, 2.60), (3.15, 2.80), (3.62, 3.45),
+         (3.95, 4.10), (4.15, 4.45)]
+SPINE = [(3.2, 5.0), (2.3, 5.06), (1.5, 4.9), (0.4, 4.82), (-0.7, 4.98), (-1.65, 5.12), (-2.5, 4.94)]
+
+THIGH = [(-0.62, -0.55), (-0.62, 0.30), (-0.25, 0.95), (0.55, 1.05), (1.25, 0.70), (1.70, 0.32),
+         (1.86, 0.02), (1.75, -0.30), (1.25, -0.52), (0.55, -0.70), (-0.10, -0.78)]
+SHIN = [(-0.25, -0.30), (0.35, -0.34), (1.20, -0.24), (1.78, -0.17), (1.92, 0.02), (1.80, 0.24),
+        (1.15, 0.30), (0.55, 0.46), (0.05, 0.42)]
+MET = [(-0.12, -0.20), (0.65, -0.19), (1.30, -0.18), (1.42, 0.0), (1.30, 0.19), (0.65, 0.18),
+       (0.05, 0.26), (-0.18, 0.18)]
+UPPERARM = [(-0.45, -0.36), (-0.35, 0.10), (0.15, 0.50), (0.80, 0.56), (1.30, 0.44), (1.48, 0.12),
+            (1.40, -0.24), (0.95, -0.34), (0.30, -0.40)]
+FORE = [(-0.22, -0.32), (0.55, -0.27), (1.40, -0.20), (1.98, -0.19), (2.10, 0.0), (1.98, 0.19),
+        (1.40, 0.20), (0.50, 0.30), (0.00, 0.40), (-0.30, 0.22)]
+MC = [(-0.12, -0.19), (0.30, -0.19), (0.60, -0.18), (0.72, 0.0), (0.60, 0.19), (0.30, 0.19),
+      (-0.12, 0.19), (-0.20, 0.0)]
+# toes: drawn in the toes node, x forward along the ground when flat, y down
+TOES = [(-0.24, -0.26), (0.12, -0.24), (0.40, -0.12), (0.47, 0.03), (0.36, 0.13), (0.0, 0.15),
+        (-0.24, 0.10), (-0.32, -0.08)]
+
+HEAD_K = 1.22
+HEAD = [(-0.55, 0.82), (0.05, 0.95), (0.62, 0.74), (0.98, 0.38), (1.18, 0.12), (1.31, -0.04),
+        (1.26, -0.22), (1.12, -0.38), (0.86, -0.56), (0.35, -0.70), (-0.30, -0.64), (-0.85, -0.30),
+        (-1.00, 0.22)]
+EAR_NEAR = [(-0.58, 0.62), (-0.36, 1.25), (-0.22, 1.82), (0.06, 1.38), (0.28, 0.82)]
+EAR_INNER = [(-0.22, 1.66), (-0.02, 1.30), (0.16, 0.92), (-0.12, 0.95), (-0.30, 1.22)]
+EAR_FAR = [(0.05, 0.75), (0.22, 1.30), (0.42, 1.74), (0.58, 1.25), (0.72, 0.62)]
+
+
+def head_pt(x, z):
+    return (x * HEAD_K * S, -z * HEAD_K * S)
+
+
+# ---------------------------------------------------------------------------
+# rig
+# ---------------------------------------------------------------------------
+
+def leg_nodes(r, kind):
+    """Root (world), mid, distal, toes nodes; positions of children are bone lengths."""
+    L1, L2, L3, _ = W.chain(kind)
+    root = r.add("Node", 0, name=f"{kind}root")
+    mid = r.add("Node", root, name=f"{kind}mid", x=L1 * S)
+    dist = r.add("Node", mid, name=f"{kind}dist", x=L2 * S)
+    toes = r.add("Node", dist, name=f"{kind}toes", x=L3 * S)
+    return [root, mid, dist, toes]
+
+
+def draw_leg(r, nodes, kind, col, far):
+    """Outlines of all pieces first, then the fills on top, so joints show no seams."""
+    root, mid, dist, toes = nodes
+    pieces = ([(root, THIGH), (mid, SHIN), (dist, MET), (toes, TOES)] if kind == "H"
+              else [(root, UPPERARM), (mid, FORE), (dist, MC), (toes, TOES)])
+    base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
+    stripe = col["stripe"] if not far else mix(col["stripe"], "#000000", 0.25)
+    paw = mix(base, col["belly"], 0.18)
+    for i, (node, pts) in enumerate(pieces):
+        sh = r.add("Shape", node, name=f"{kind}{i}line")
+        add_path(r, sh, U(pts))
+        fade = ((-0.2 * S, 0), (1.1 * S, 0)) if i == 0 and not far else None
+        stroke(r, sh, mix(LINE, base, LINE_MIX), 3.0, fade=fade)
+    fills = []
+    for i, (node, pts) in enumerate(pieces):
+        sh = r.add("Shape", node, name=f"{kind}{i}")
+        add_path(r, sh, U(pts))
+        if i == 0:
+            g0, g1 = (0, -0.6 * S), (1.6 * S, 0.6 * S)
+            grad_fill(r, sh, g0, g1, [(0, base), (1, mix(base, "#000000", 0.08))])
+        else:
+            fill(r, sh, paw if i == 3 else base)
+        fills.append(sh)
+    # markings: bands across the shin/forearm and foot, clipped to each piece
+    bands = {1: [0.55, 1.05, 1.5] if kind == "H" else [0.7, 1.2, 1.65], 2: [0.45] if kind == "H" else []}
+    for i, us in bands.items():
+        if not us:
+            continue
+        sh = r.add("Shape", pieces[i][0], name=f"{kind}{i}bands")
+        for u in us:
+            add_path(r, sh, U([(u - 0.09, -0.8), (u + 0.07, -0.8), (u + 0.13, 0.8), (u - 0.03, 0.8)]), sharp=(0, 1, 2, 3))
+        fill(r, sh, stripe, 0.85)
+        clip(r, sh, fills[i])
+    if kind == "H":
+        # haunch bars and the dark stripe up the back of the hock
+        sh = r.add("Shape", root, name="Hthighbars")
+        for u, w in ((0.35, 0.22), (0.85, 0.2), (1.3, 0.16)):
+            add_path(r, sh, U([(u - w, 0.2), (u, 0.25), (u + w * 0.4, 1.2), (u - w * 0.6, 1.2)]), sharp=(2, 3))
+        fill(r, sh, stripe, 0.75)
+        clip(r, sh, fills[0])
+        sh = r.add("Shape", dist, name="Hheel")
+        add_path(r, sh, U([(-0.2, 0.08), (1.0, 0.1), (1.1, 0.4), (-0.2, 0.5)]), sharp=(0, 1, 2, 3))
+        fill(r, sh, stripe, 0.9)
+        clip(r, sh, fills[2])
+    else:
+        sh = r.add("Shape", root, name="Fbars")
+        for u in (0.55, 1.0):
+            add_path(r, sh, U([(u - 0.12, -0.9), (u + 0.06, -0.9), (u + 0.14, 0.9), (u - 0.04, 0.9)]), sharp=(0, 1, 2, 3))
+        fill(r, sh, stripe, 0.6)
+        clip(r, sh, fills[0])
+
+
+def build(coat="tabbyBrown"):
+    col = COATS[coat]
+    r = Riv("Cat", 200, 200)
+
+    # nodes: body, head, legs
+    body = r.add("Node", 0, name="body")
+    head = r.add("Node", 0, name="head")
+    legs = {}
+    for kind, side, off in W.FEET:
+        legs[(kind, side)] = leg_nodes(r, kind)
+
+    def body_local(p):
+        return ((p[0] - W.WAIST0[0]) * S, -(p[1] - W.WAIST0[1]) * S)
+
+    # --- shadow (bottom) ---
+    sh = r.add("Shape", 0, name="shadow", x=OX + 0.3 * S, y=GY + 1)
+    f = r.add("Fill", sh)
+    g = r.add("RadialGradient", f, startX=0, startY=0, endX=68, endY=0)
+    r.add("GradientStop", g, stopColor=color("#2b1d12", 0.28), position=0)
+    r.add("GradientStop", g, stopColor=color("#2b1d12", 0.0), position=1)
+    r.add("Ellipse", sh, ewidth=136, eheight=13)
+
+    # --- far legs (behind the body) ---
+    draw_leg(r, legs[("H", +1)], "H", col, far=True)
+    draw_leg(r, legs[("F", +1)], "F", col, far=True)
+
+    # --- tail (vertex-animated) ---
+    tail_fill = r.add("Shape", 0, name="tail")
+    tail_ids = add_path(r, tail_fill, [(0, 0)] * TAIL_N)
+    fill(r, tail_fill, col["base"])
+    rings = r.add("Shape", 0, name="tailrings")
+    ring_ids = [add_path(r, rings, [(0, 0)] * 4, sharp=(0, 1, 2, 3)) for _ in range(len(RING_T) + 1)]
+    fill(r, rings, col["stripe"], 0.92)
+    clip(r, rings, tail_fill)
+    tail_line = r.add("Shape", 0, name="tailline")
+    line_ids = add_path(r, tail_line, [(0, 0)] * TAIL_N)
+    stroke(r, tail_line, mix(LINE, col["base"], LINE_MIX), 1.6)
+
+    # --- torso ---
+    pts = [body_local(p) for p in TORSO]
+    torso = r.add("Shape", body, name="torso")
+    add_path(r, torso, pts)
+    top, bot = body_local((0, 5.0)), body_local((0, 2.7))
+    grad_fill(r, torso, top, bot, [(0, col["top"]), (0.45, col["base"]), (0.78, mix(col["base"], col["belly"], 0.55)),
+                                   (1, col["belly"])])
+    marks = r.add("Shape", body, name="torsostripes")
+    for k in range(8):   # mackerel stripes, slanting back as they run down the flank
+        x = 2.55 - 0.72 * k
+        top_z = 5.2
+        bend = 0.18 * math.sin(k * 1.7)
+        w = (0.13, 0.15, 0.12, 0.15, 0.13, 0.14, 0.12, 0.10)[k]
+        low = (3.3, 3.55, 3.2, 3.45, 3.25, 3.5, 3.4, 3.6)[k]
+        line = [(x, top_z), (x - 0.12 + bend, 4.4), (x - 0.30, 3.75), (x - 0.42 + bend * 0.5, low)]
+        left = [(px - w, pz) for px, pz in line]
+        right = [(px + w * (1 - 0.6 * i / 3), pz) for i, (px, pz) in enumerate(line)]
+        add_path(r, marks, [body_local(p) for p in left + right[::-1]], k=0.8)
+    add_path(r, marks, [body_local(p) for p in
+                        [(q[0], q[1] + 0.1) for q in SPINE] + [(q[0], q[1] - 0.32) for q in SPINE[::-1]]])
+    fill(r, marks, col["stripe"], 0.8)
+    clip(r, marks, torso)
+    line = r.add("Shape", body, name="torsoline")
+    add_path(r, line, pts)
+    stroke(r, line, mix(LINE, col["base"], LINE_MIX), 1.6)
+
+    # --- near legs (in front of the body) ---
+    draw_leg(r, legs[("H", -1)], "H", col, far=False)
+    draw_leg(r, legs[("F", -1)], "F", col, far=False)
+
+    # --- head ---
+    far_ear = r.add("Shape", head, name="earfar")
+    add_path(r, far_ear, [head_pt(*p) for p in EAR_FAR], sharp=(2,))
+    fill(r, far_ear, mix(col["base"], "#000000", 0.3))
+    stroke(r, far_ear, mix(LINE, col["base"], LINE_MIX), 1.4)
+    hd = r.add("Shape", head, name="headfill")
+    add_path(r, hd, [head_pt(*p) for p in HEAD])
+    grad_fill(r, hd, head_pt(0, 0.95), head_pt(0, -0.7),
+              [(0, col["top"]), (0.5, col["base"]), (0.8, mix(col["base"], col["belly"], 0.55)), (1, col["belly"])])
+    muzzle = r.add("Shape", head, name="muzzle")
+    add_path(r, muzzle, [head_pt(*p) for p in [(0.70, -0.05), (1.05, 0.02), (1.24, -0.12), (1.10, -0.40), (0.75, -0.50), (0.55, -0.30)]])
+    fill(r, muzzle, col["belly"], 0.8)
+    clip(r, muzzle, hd)
+    hm = r.add("Shape", head, name="headstripes")
+    for x0 in (0.05, 0.30, 0.55):    # forehead "M" lines seen side on
+        add_path(r, hm, [head_pt(*p) for p in [(x0 - 0.06, 1.0), (x0 + 0.06, 1.0), (x0 + 0.12, 0.55), (x0 + 0.05, 0.5)]], sharp=(0, 1))
+    add_path(r, hm, [head_pt(*p) for p in [(0.38, 0.12), (0.05, 0.12), (-0.45, 0.02), (-0.55, -0.08), (-0.2, -0.04), (0.38, 0.02)]])
+    add_path(r, hm, [head_pt(*p) for p in [(0.30, -0.22), (-0.10, -0.24), (-0.50, -0.35), (-0.45, -0.42), (-0.05, -0.34), (0.30, -0.30)]])
+    fill(r, hm, col["stripe"], 0.85)
+    clip(r, hm, hd)
+    hl = r.add("Shape", head, name="headline")
+    add_path(r, hl, [head_pt(*p) for p in HEAD])
+    stroke(r, hl, mix(LINE, col["base"], LINE_MIX), 1.6)
+    ear = r.add("Shape", head, name="earnear")
+    add_path(r, ear, [head_pt(*p) for p in EAR_NEAR], sharp=(2,))
+    fill(r, ear, col["base"])
+    stroke(r, ear, mix(LINE, col["base"], LINE_MIX), 1.4)
+    inner = r.add("Shape", head, name="earinner")
+    add_path(r, inner, [head_pt(*p) for p in EAR_INNER], sharp=(0,))
+    fill(r, inner, mix(col["nose"], col["belly"], 0.45), 0.9)
+    clip(r, inner, ear)
+    # eye: almond seen side on, with a slit pupil and a highlight
+    ex, ez = 0.66, 0.22
+    eye = r.add("Shape", head, name="eye")
+    add_path(r, eye, [head_pt(ex + dx, ez + dz) for dx, dz in [(-0.24, 0.0), (0.0, 0.14), (0.19, 0.05), (0.15, -0.10), (-0.07, -0.12)]], sharp=(0,))
+    fill(r, eye, col["eye"])
+    stroke(r, eye, "#1d140d", 1.6, 0.9)
+    pupil = r.add("Shape", head, name="pupil")
+    add_path(r, pupil, [head_pt(ex + dx, ez + dz) for dx, dz in [(0.05, 0.13), (0.10, 0.0), (0.05, -0.13), (0.0, 0.0)]], sharp=(0, 2))
+    fill(r, pupil, "#120c08")
+    clip(r, pupil, eye)
+    glint = r.add("Shape", head, name="glint", x=head_pt(ex + 0.1, ez + 0.04)[0], y=head_pt(ex + 0.1, ez + 0.04)[1])
+    r.add("Ellipse", glint, ewidth=2.2, eheight=2.2)
+    fill(r, glint, "#ffffff", 0.9)
+    nose = r.add("Shape", head, name="nose")
+    add_path(r, nose, [head_pt(*p) for p in [(1.12, 0.02), (1.30, 0.0), (1.30, -0.10), (1.18, -0.12)]], sharp=(1, 2))
+    fill(r, nose, col["nose"])
+    mouth = r.add("Shape", head, name="mouth")
+    add_path(r, mouth, [head_pt(*p) for p in [(1.25, -0.16), (1.12, -0.36), (0.92, -0.42)]], closed=False)
+    stroke(r, mouth, LINE, 1.2, 0.6)
+    wh = r.add("Shape", head, name="whiskers")
+    for a, l, bend in ((-0.05, 1.25, 0.10), (-0.22, 1.2, 0.12), (0.12, 1.15, 0.06)):
+        x0, z0 = 1.02, -0.20
+        pts2 = [(x0, z0), (x0 + 0.5 * l, z0 + a * l * 0.5 + bend), (x0 + l, z0 + a * l)]
+        add_path(r, wh, [head_pt(*p) for p in pts2], closed=False)
+    stroke(r, wh, "#f4efe6", 0.7, 0.85)
+
+    # --- animation ---
+    anim = r.animation("walk", FPS, DUR)
+    series = {}
+
+    def put(obj, prop, frame, v):
+        series.setdefault((obj, prop), []).append((frame, v))
+
+    for frame in range(0, DUR + 1, KEY_EVERY):
+        phase = (frame / DUR) % 1.0
+        J, segs = W.pose(phase)
+        bx, by = P(J["waist"][1])
+        put(body, "x", frame, bx); put(body, "y", frame, by); put(body, "rotation", frame, -J["waist"][2])
+        hx, hy = P(J["head"][1])
+        put(head, "x", frame, hx); put(head, "y", frame, hy); put(head, "rotation", frame, -J["head"][2])
+        for kind, side, off in W.FEET:
+            top, root, j, e, pad = W.leg_pose(kind, off, phase)
+            nodes = legs[(kind, side)]
+            a1, a2, a3 = sang(j - root), sang(e - j), sang(pad - e)
+            u = (phase - off) % 1.0
+            # toes: flat on the ground in stance, carried in line with the foot in the swing
+            t_world = 0.0
+            if u >= W.DUTY:
+                s = (u - W.DUTY) / (1 - W.DUTY)
+                w = W.ss(min(1.0, s / 0.3)) * (1 - W.ss(max(0.0, (s - 0.65) / 0.35)))
+                t_world = w * (a3 + 0.2)
+            rx, ry = P(root)
+            put(nodes[0], "x", frame, rx); put(nodes[0], "y", frame, ry)
+            put(nodes[0], "rotation", frame, a1)
+            put(nodes[1], "rotation", frame, a2 - a1)
+            put(nodes[2], "rotation", frame, a3 - a2)
+            put(nodes[3], "rotation", frame, t_world - a3)
+        # tail centre line from the rig, outline and rings from it
+        cl = [segs[f"tail{k}"][0] for k in range(len(W.TAIL0) - 1)] + [segs[f"tail{len(W.TAIL0) - 2}"][1]]
+        outline, ringq = tail_geometry(cl)
+        for ids, pts in ((tail_ids, outline), (line_ids, outline)):
+            for vid, (x, y, rot, d) in zip(ids, smooth_vertices(pts, True)):
+                put(vid, "vx", frame, x); put(vid, "vy", frame, y)
+                put(vid, "vrotation", frame, rot); put(vid, "distance", frame, d)
+        for ids, quad in zip(ring_ids, ringq):
+            for vid, (x, y) in zip(ids, quad):
+                put(vid, "vx", frame, x); put(vid, "vy", frame, y)
+
+    for (obj, prop), keys in series.items():
+        if prop in ("rotation", "vrotation"):      # unwrap so the runtime never spins the long way
+            vals = np.unwrap([v for _, v in keys])
+            keys = [(f, float(v)) for (f, _), v in zip(keys, vals)]
+        if all(abs(v - keys[0][1]) < 1e-4 for _, v in keys):
+            # constant: set it on the object instead of keying it
+            continue
+        for f, v in keys:
+            Riv.key(anim, obj, prop, f, v)
+    # initial pose = frame 0 for unkeyed-but-constant values
+    for (obj, prop), keys in series.items():
+        typ, props = r.comps[obj]
+        props[prop] = keys[0][1]
+    return r
+
+
+# tail outline: centre line resampled, offset by a tapering radius, round tip
+TAIL_SAMPLES = 9
+TAIL_N = 2 * TAIL_SAMPLES + 1
+RING_T = [0.30, 0.45, 0.60, 0.74, 0.87]
+
+
+def _resample(cl, n):
+    cl = np.asarray(cl, float)
+    seg = np.linalg.norm(np.diff(cl, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    t = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(t, s, cl[:, 0]), np.interp(t, s, cl[:, 1])], 1)
+
+
+def _frame(cl, t):
+    """Point, unit tangent and radius at arc fraction t of the tail centre line."""
+    pts = _resample(cl, 200)
+    i = min(int(t * 199), 198)
+    p = pts[i] + (pts[i + 1] - pts[i]) * (t * 199 - i)
+    d = pts[i + 1] - pts[i]
+    d /= np.linalg.norm(d)
+    return p, d, 0.30 - 0.13 * t
+
+
+def tail_geometry(cl):
+    left, right = [], []
+    for k in range(TAIL_SAMPLES):
+        t = 0.02 + 0.96 * k / (TAIL_SAMPLES - 1)
+        p, d, rad = _frame(cl, t)
+        nrm = np.array([-d[1], d[0]])
+        left.append(p + nrm * rad)
+        right.append(p - nrm * rad)
+    p, d, rad = _frame(cl, 1.0)
+    tip = p + d * rad * 0.9
+    ring = []
+    for t in RING_T:
+        quad = []
+        for dt, side in ((-0.035, 1), (0.035, 1), (0.05, -1), (-0.02, -1)):
+            q, dq, rq = _frame(cl, min(t + dt, 1.0))
+            quad.append(P(q + np.array([-dq[1], dq[0]]) * side * rq * 1.6))
+        ring.append(quad)
+    # the last ring: the dark tip
+    quad = []
+    for dt, side in ((-0.03, 1), (0.2, 1), (0.2, -1), (-0.03, -1)):
+        q, dq, rq = _frame(cl, min(0.93 + dt, 1.0))
+        quad.append(P(q + np.array([-dq[1], dq[0]]) * side * rq * 1.6 + (dq * 0.5 if dt > 0 else 0)))
+    ring.append(quad)
+    outline = [P(q) for q in left] + [P(tip)] + [P(q) for q in right[::-1]]
+    return outline, ring
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    coat = sys.argv[2] if len(sys.argv) > 2 else "tabbyBrown"
+    rv = build(coat)
+    rv.save(out)
+    print(f"{out}: {len(rv.tobytes())} bytes, {len(rv.comps)} components")

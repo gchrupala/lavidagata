@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rive cat walk</title>
+<style>
+  body { margin: 0; background: #f4ece0; font: 14px system-ui, sans-serif; color: #4a3826; }
+  canvas { display: block; margin: 24px auto 8px; width: 400px; height: 400px; }
+  p { text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="cat" width="800" height="800"></canvas>
+<p>Speed <input id="speed" type="range" min="0.25" max="2" step="0.05" value="1"> <span id="v">1.00</span>x</p>
+<!-- Serve this folder over HTTP (for example: python3 -m http.server) and open preview.html. -->
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  // Playback is driven here (scrub to our own clock) so the speed can be changed live.
+  rive.Rive.suppressDeprecationWarnings = ['animations-param', 'scrub'];
+  let speed = 1, t = 0, last = null;
+  const r = new rive.Rive({
+    src: 'cat-walk.riv', canvas: document.getElementById('cat'), autoplay: false, animations: 'walk',
+    onLoad: () => { r.resizeDrawingSurfaceToCanvas(); requestAnimationFrame(tick); },
+  });
+  function tick(now) {
+    if (last !== null) t = (t + speed * (now - last) / 1000) % 1;   // the walk loop is 1 s long
+    last = now;
+    r.scrub('walk', t);
+    requestAnimationFrame(tick);
+  }
+  const s = document.getElementById('speed');
+  s.oninput = () => { speed = +s.value; document.getElementById('v').textContent = speed.toFixed(2); };
+</script>
+</body>
+</html>
