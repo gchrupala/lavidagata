@@ -532,7 +532,7 @@ function catSleepSVG(cat, uid = '') {
 // side by side in one strip, cat facing right, feet on the same line as the SVG cats.
 // stride: how far the body travels per cycle, as a fraction of the frame width.
 // Add ?realcat to the URL to give every cat at home this walk.
-export const REAL_WALK = { src: 'img/cat-walk-tabby.webp', frames: 16, stride: 0.56 };
+export const REAL_WALK = { src: 'img/cat-walk-tabby.webp', frames: 16, stride: 0.48 };
 const forceRealWalk = new URLSearchParams(globalThis.location?.search || '').has('realcat');
 export const hasRealWalk = (cat) => !!cat && (cat.coat === 'tabbyBrown' || forceRealWalk);
 export const realWalkHTML = () => `<div class="real-walk"><img src="${REAL_WALK.src}" alt="" draggable="false"></div>`;

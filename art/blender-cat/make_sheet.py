@@ -36,9 +36,27 @@ left = int(np.clip((x0 + x1) / 2 - side / 2, 0, S - side))
 box = (left, top, left + side, top + side)
 print(f"cat bbox x {x0}-{x1}, y {y0}-{y1}; crop {box}")
 
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# The shadow catcher leaves a wide, faint floor shadow (pure black, low alpha) that
+# would end in a hard rectangle at the crop edges: fade it out towards the edges.
+u = np.linspace(0, 1, side)
+fade = (smooth(0, 0.2, u) * smooth(1, 0.8, u))[None, :] * smooth(1, 0.95, u)[:, None]
+
+
+def deshadow(im):
+    a = np.asarray(im).copy()
+    shadow = a[..., :3].max(-1) <= 2
+    a[..., 3] = np.where(shadow, a[..., 3] * fade, a[..., 3]).astype(np.uint8)
+    return Image.fromarray(a)
+
+
 sheet = Image.new("RGBA", (px * len(ims), px), (0, 0, 0, 0))
 for i, im in enumerate(ims):
-    sheet.paste(im.crop(box).resize((px, px), Image.LANCZOS), (i * px, 0))
+    sheet.paste(deshadow(im.crop(box)).resize((px, px), Image.LANCZOS), (i * px, 0))
 sheet.save(out, "WEBP", quality=82, alpha_quality=90, method=6)
 units = ORTHO * side / S
 print(f"{len(ims)} frames of {px}px -> {out}; frame = {units:.2f} units, "
