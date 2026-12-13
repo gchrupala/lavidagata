@@ -22,6 +22,11 @@ How the cat is built:
   blended between the pelvis and the femur by how far down the femur they lie
   (skinning, baked into vertex keys). The haunch keeps its place, and the knee
   swings out from under it.
+- Each front upper arm is skinned the same way, between the shoulder blade
+  (which pivots about its top on the chest) and the humerus, so the shoulder
+  stays part of the chest and the elbow swings beneath it.
+- The toes fold back while a paw is carried and flatten before it lands. The
+  front paws are rounder, with the toes marked.
 - The tail is one path whose vertices are keyed every other frame.
 - The body and head bob and nod slightly.
 - Each leg draws all its outlines first and its fills on top, so the joints show
