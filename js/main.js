@@ -35,6 +35,8 @@ const URGENT = /vet|unwell|sick|Emergency|weterynarz|chor|źle się czuje|Na pom
 // ---------------------------------------------------------------------------
 function boot() {
   S = load() || newState();
+  updateLayout();
+  window.addEventListener('resize', updateLayout);
   applyStatic();
   layoutHouse();
   setupNav();
@@ -47,6 +49,21 @@ function boot() {
   }
   registerServiceWorker();
   setInterval(tick, 1000);
+}
+
+// How the house, the lake and the vet are laid out, so their picture stays on
+// screen while you tap the buttons (styles.css reads body[data-layout]):
+// side: the picture on the left and the panel of buttons on the right (wide screens);
+// stack: the picture on top and only the panel under it scrolls (upright screens);
+// scroll: the whole scene scrolls as one page (small, short screens).
+// data-panel="narrow" when the panel is one narrow column, with the buttons first.
+function updateLayout() {
+  const w = Math.min(window.innerWidth, 1200), h = window.innerHeight;
+  const layout = w >= 600 && w / h >= 1.25 ? 'side' : h >= 520 ? 'stack' : 'scroll';
+  const narrow = layout === 'side' || w <= 760;
+  const b = document.body.dataset;
+  if (b.layout !== layout) b.layout = layout;
+  if (b.panel !== (narrow ? 'narrow' : 'wide')) b.panel = narrow ? 'narrow' : 'wide';
 }
 
 // ---------------------------------------------------------------------------
@@ -961,9 +978,6 @@ function itemCard(it) {
 // scaled to the screen, so furniture and cat poses line up at any size.
 const ROOM_W = 1000;
 const HOUSE_H = 450;
-// A phone held upright: the house (or the lake, or the vet's table) stays on screen
-// and only the panel under it scrolls. Keep in step with the media query in styles.css.
-const PINNED = '(max-width: 760px) and (min-height: 520px)';
 const ROOM_NAMES = {
   living: 'Living room', kitchen: 'Kitchen', bedroom: 'Bedroom', bathroom: 'Bathroom', garden: 'Garden',
   ...Object.fromEntries(HOUSE_ROOMS.map((r) => [r.id, r.name])),
@@ -1221,8 +1235,11 @@ function setupHouse() {
   const house = $('#house');
   const wrap = $('#house-wrap');
   const fit = () => {
-    // On a phone the house is smaller, so the buttons under it fit on screen too.
-    const hgt = matchMedia(PINNED).matches ? clamp(window.innerHeight * 0.36, 180, 400) : clamp(window.innerHeight * 0.5, 250, 470);
+    // Leave room for the buttons: beside the house it fills the height, above them it is smaller.
+    const layout = document.body.dataset.layout;
+    const hgt = layout === 'side' ? clamp(sceneEl.clientHeight - wrap.offsetTop - 10, 150, 470)
+      : layout === 'stack' ? clamp(window.innerHeight * (window.innerWidth > 760 ? 0.42 : 0.36), 180, 470)
+      : clamp(window.innerHeight * 0.5, 250, 470);
     houseScale = hgt / HOUSE_H;
     const track = $('#track');
     if (!track) return;
@@ -1234,6 +1251,7 @@ function setupHouse() {
   fit();
   const ro = new ResizeObserver(fit);
   ro.observe(wrap);
+  ro.observe(sceneEl);
   onCleanup(() => ro.disconnect());
   centerOn(at(viewRoom, ROOM_W / 2), false);
 
