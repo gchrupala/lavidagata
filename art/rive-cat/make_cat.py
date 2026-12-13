@@ -127,8 +127,16 @@ TORSO = [(3.70, 5.05), (3.05, 5.02), (2.35, 5.08), (1.55, 4.92), (0.45, 4.84), (
          (3.95, 4.10), (4.15, 4.45)]
 SPINE = [(3.2, 5.0), (2.3, 5.06), (1.5, 4.9), (0.4, 4.82), (-0.7, 4.98), (-1.65, 5.12), (-2.5, 4.94)]
 
-THIGH = [(-0.62, -0.55), (-0.62, 0.30), (-0.25, 0.95), (0.55, 1.05), (1.25, 0.70), (1.70, 0.32),
-         (1.86, 0.02), (1.75, -0.30), (1.25, -0.52), (0.55, -0.70), (-0.10, -0.78)]
+# hind thigh: one shape from the rump to the knee. Its outline points are skinned:
+# each is blended between the pelvis (rump and top) and the femur (knee and lower
+# thigh) by how far down the femur it lies, so the haunch keeps its place while the
+# knee swings. Points given as ("w", x, z) are rest-pose world points; ("f", u, v) are
+# femur-local (u along the femur from the hip, v towards the front).
+THIGH = [("w", -0.85, 4.25), ("w", -1.30, 4.66), ("w", -1.95, 4.78), ("w", -2.55, 4.60), ("w", -2.98, 4.42),
+         ("w", -3.06, 3.95), ("w", -2.88, 3.35), ("w", -2.20, 2.72), ("f", 1.50, -0.34), ("f", 1.86, -0.02),
+         ("f", 1.62, 0.34), ("f", 1.05, 0.52), ("f", 0.45, 0.62)]
+THIGH_BARS = [1.02, 1.36]                 # bars across the lower thigh at these femur positions
+HAUNCH_BARS = [-2.78, -2.36]              # and two arcs over the rump (x where they start)
 SHIN = [(-0.25, -0.30), (0.35, -0.34), (1.20, -0.24), (1.78, -0.17), (1.92, 0.02), (1.80, 0.24),
         (1.15, 0.30), (0.55, 0.46), (0.05, 0.42)]
 MET = [(-0.12, -0.20), (0.65, -0.19), (1.30, -0.18), (1.42, 0.0), (1.30, 0.19), (0.65, 0.18),
@@ -173,18 +181,21 @@ def leg_nodes(r, kind):
 def draw_leg(r, nodes, kind, col, far):
     """Outlines of all pieces first, then the fills on top, so joints show no seams."""
     root, mid, dist, toes = nodes
-    pieces = ([(root, THIGH), (mid, SHIN), (dist, MET), (toes, TOES)] if kind == "H"
+    pieces = ([(mid, SHIN), (dist, MET), (toes, TOES)] if kind == "H"
               else [(root, UPPERARM), (mid, FORE), (dist, MC), (toes, TOES)])
+    first = 0 if kind == "F" else 1      # index of the first piece in the full chain (hind: the shin)
     base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
     stripe = col["stripe"] if not far else mix(col["stripe"], "#000000", 0.25)
     paw = mix(base, col["belly"], 0.18)
     for i, (node, pts) in enumerate(pieces):
+        i += first
         sh = r.add("Shape", node, name=f"{kind}{i}line")
         add_path(r, sh, U(pts))
-        fade = ((-0.2 * S, 0), (1.1 * S, 0)) if i == 0 and not far else None
+        fade = ((-0.2 * S, 0), (1.1 * S, 0)) if i == 0 and kind == "F" and not far else None
         stroke(r, sh, mix(LINE, base, LINE_MIX), 3.0, fade=fade)
     fills = []
     for i, (node, pts) in enumerate(pieces):
+        i += first
         sh = r.add("Shape", node, name=f"{kind}{i}")
         add_path(r, sh, U(pts))
         if i == 0:
@@ -193,23 +204,20 @@ def draw_leg(r, nodes, kind, col, far):
         else:
             fill(r, sh, paw if i == 3 else base)
         fills.append(sh)
+    fills = [None] * first + fills
+    node_of = [None] * first + [n for n, _ in pieces]
     # markings: bands across the shin/forearm and foot, clipped to each piece
     bands = {1: [0.55, 1.05, 1.5] if kind == "H" else [0.7, 1.2, 1.65], 2: [0.45] if kind == "H" else []}
     for i, us in bands.items():
         if not us:
             continue
-        sh = r.add("Shape", pieces[i][0], name=f"{kind}{i}bands")
+        sh = r.add("Shape", node_of[i], name=f"{kind}{i}bands")
         for u in us:
             add_path(r, sh, U([(u - 0.09, -0.8), (u + 0.07, -0.8), (u + 0.13, 0.8), (u - 0.03, 0.8)]), sharp=(0, 1, 2, 3))
         fill(r, sh, stripe, 0.85)
         clip(r, sh, fills[i])
     if kind == "H":
-        # haunch bars and the dark stripe up the back of the hock
-        sh = r.add("Shape", root, name="Hthighbars")
-        for u, w in ((0.35, 0.22), (0.85, 0.2), (1.3, 0.16)):
-            add_path(r, sh, U([(u - w, 0.2), (u, 0.25), (u + w * 0.4, 1.2), (u - w * 0.6, 1.2)]), sharp=(2, 3))
-        fill(r, sh, stripe, 0.75)
-        clip(r, sh, fills[0])
+        # the dark stripe up the back of the hock
         sh = r.add("Shape", dist, name="Hheel")
         add_path(r, sh, U([(-0.2, 0.08), (1.0, 0.1), (1.1, 0.4), (-0.2, 0.5)]), sharp=(0, 1, 2, 3))
         fill(r, sh, stripe, 0.9)
@@ -220,6 +228,72 @@ def draw_leg(r, nodes, kind, col, far):
             add_path(r, sh, U([(u - 0.12, -0.9), (u + 0.06, -0.9), (u + 0.14, 0.9), (u - 0.04, 0.9)]), sharp=(0, 1, 2, 3))
         fill(r, sh, stripe, 0.6)
         clip(r, sh, fills[0])
+
+
+def _femur_frame(root, knee):
+    d = (knee - root) / np.linalg.norm(knee - root)
+    return root, d, np.array([-d[1], d[0]])         # origin, along the femur, towards the front
+
+
+_REST = None
+
+
+def _rest():
+    """Rest-pose thigh and bar points (world) with their femur weights."""
+    global _REST
+    if _REST is None:
+        _, root, knee, _, _ = W.leg_pose("H", 0.5, 0.0, rest=True)
+        o, d, n = _femur_frame(root, knee)
+        world = lambda q: np.array(q[1:]) if q[0] == "w" else o + q[1] * d + q[2] * n
+        pts = [world(q) for q in THIGH]
+        bars = []
+        for u in THIGH_BARS:          # a band across the thigh, from behind it to in front of it
+            edge = lambda du: [o + (u + du + 0.10 * t) * d + v * n for t, v in ((1, -1.4), (0.5, -0.5), (0, 0.8))]
+            a_, b_ = edge(-0.055), edge(0.055)
+            bars.append(a_ + b_[::-1])
+        for x in HAUNCH_BARS:         # arcs over the rump, slanting forward as they run down
+            c = [np.array(p) for p in ((x, 4.9), (x + 0.10, 4.35), (x + 0.28, 3.8), (x + 0.50, 3.3))]
+            bars.append([p + [-0.12, 0] for p in c] + [p + [0.12, 0] for p in c[::-1]])
+        wt = lambda p: W.ss(min(1.0, max(0.0, (float(np.dot(p - o, d)) - 0.2) / 1.1)))
+        _REST = (o, d, n, [(p, wt(p)) for p in pts], [[(p, wt(p)) for p in bar] for bar in bars])
+    return _REST
+
+
+def thigh_geometry(J, leg):
+    """Skinned thigh outline and bars (artboard points) for one pose of a hind leg."""
+    o0, d0, n0, pts, bars = _rest()
+    _, root, knee, _, _ = leg
+    o, d, n = _femur_frame(root, knee)
+
+    def skin(p, w):
+        u, v = float(np.dot(p - o0, d0)), float(np.dot(p - o0, n0))
+        on_femur = o + u * d + v * n
+        on_pelvis = W.att(J, "pelvis", p)
+        return P((1 - w) * on_pelvis + w * on_femur)
+
+    return [skin(p, w) for p, w in pts], [[skin(p, w) for p, w in bar] for bar in bars]
+
+
+def draw_thigh(r, col, far):
+    """The thigh shapes (fill, clipped bars, outline); returns the vertex ids to key."""
+    base = col["base"] if not far else mix(col["base"], "#000000", 0.28)
+    top = col["top"] if not far else mix(col["top"], "#000000", 0.28)
+    stripe = col["stripe"] if not far else mix(col["stripe"], "#000000", 0.25)
+    n = len(THIGH)
+    sh = r.add("Shape", 0, name="thigh")
+    ids = add_path(r, sh, [(0, 0)] * n)
+    # the torso's shading at the top, coat colour down to the knee
+    grad_fill(r, sh, P((0, 5.0)), P((0, 3.0)), [(0, top), (0.45, base), (1, base)])
+    bars = r.add("Shape", 0, name="thighbars")
+    bar_ids = [add_path(r, bars, [(0, 0)] * len(b), sharp=tuple(range(len(b)))) for b in _rest()[4]]
+    fill(r, bars, stripe, 0.8)
+    clip(r, bars, sh)
+    ln = r.add("Shape", 0, name="thighline")
+    line_ids = add_path(r, ln, [(0, 0)] * n)
+    # outline along the back of the thigh and round the knee; it fades out over the
+    # rump and up the flank, where the thigh merges into the body
+    stroke(r, ln, mix(LINE, base, LINE_MIX), 1.6, fade=(P((0, 3.75)), P((0, 3.05))))
+    return ids, line_ids, bar_ids
 
 
 def build(coat="tabbyBrown"):
@@ -245,7 +319,9 @@ def build(coat="tabbyBrown"):
     r.add("Ellipse", sh, ewidth=136, eheight=13)
 
     # --- far legs (behind the body) ---
+    thighs = {}
     draw_leg(r, legs[("H", +1)], "H", col, far=True)
+    thighs[+1] = draw_thigh(r, col, far=True)
     draw_leg(r, legs[("F", +1)], "F", col, far=True)
 
     # --- tail (vertex-animated) ---
@@ -286,8 +362,9 @@ def build(coat="tabbyBrown"):
     add_path(r, line, pts)
     stroke(r, line, mix(LINE, col["base"], LINE_MIX), 1.6)
 
-    # --- near legs (in front of the body) ---
+    # --- near legs (in front of the body), the haunch over the top of the hind leg ---
     draw_leg(r, legs[("H", -1)], "H", col, far=False)
+    thighs[-1] = draw_thigh(r, col, far=False)
     draw_leg(r, legs[("F", -1)], "F", col, far=False)
 
     # --- head ---
@@ -371,13 +448,24 @@ def build(coat="tabbyBrown"):
             if u >= W.DUTY:
                 s = (u - W.DUTY) / (1 - W.DUTY)
                 w = W.ss(min(1.0, s / 0.3)) * (1 - W.ss(max(0.0, (s - 0.65) / 0.35)))
-                t_world = w * (a3 + 0.2)
+                curl = 0.75 if kind == "H" else 0.2     # hind toes curl under while the foot is carried
+                t_world = w * (a3 + curl)
             rx, ry = P(root)
             put(nodes[0], "x", frame, rx); put(nodes[0], "y", frame, ry)
             put(nodes[0], "rotation", frame, a1)
             put(nodes[1], "rotation", frame, a2 - a1)
             put(nodes[2], "rotation", frame, a3 - a2)
             put(nodes[3], "rotation", frame, t_world - a3)
+        for side, (outline_ids, line_ids2, bar_ids) in thighs.items():
+            off = next(o for k, sd, o in W.FEET if k == "H" and sd == side)
+            outline, bars = thigh_geometry(J, W.leg_pose("H", off, phase))
+            for ids in (outline_ids, line_ids2):
+                for vid, (x, y, rot, d) in zip(ids, smooth_vertices(outline, True)):
+                    put(vid, "vx", frame, x); put(vid, "vy", frame, y)
+                    put(vid, "vrotation", frame, rot); put(vid, "distance", frame, d)
+            for ids, poly in zip(bar_ids, bars):
+                for vid, (x, y) in zip(ids, poly):
+                    put(vid, "vx", frame, x); put(vid, "vy", frame, y)
         # tail centre line from the rig, outline and rings from it
         cl = [segs[f"tail{k}"][0] for k in range(len(W.TAIL0) - 1)] + [segs[f"tail{len(W.TAIL0) - 2}"][1]]
         outline, ringq = tail_geometry(cl)

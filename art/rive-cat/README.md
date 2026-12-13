@@ -13,11 +13,15 @@ A rigged 2D tabby with a looping walk, written straight to a Rive runtime file
 
 How the cat is built:
 
-- Each leg is a chain of Rive nodes: thigh or upper arm, shin or forearm,
+- Each leg is a chain of Rive nodes: femur or upper arm, shin or forearm,
   foot, toes. The nodes' rotations are keyed, so the pieces turn at their joints.
 - The joint angles come from the gait solver of the Blender walk cycle
   (`../blender-cat/walk_rig.py`): a walking gait with the paws planted during
   stance and keyed swing poses.
+- Each hind thigh is one shape from the rump to the knee. Its outline points are
+  blended between the pelvis and the femur by how far down the femur they lie
+  (skinning, baked into vertex keys). The haunch keeps its place, and the knee
+  swings out from under it.
 - The tail is one path whose vertices are keyed every other frame.
 - The body and head bob and nod slightly.
 - Each leg draws all its outlines first and its fills on top, so the joints show
