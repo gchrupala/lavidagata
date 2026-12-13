@@ -767,6 +767,7 @@ async function treatStage(cat, panel, ill) {
     <p class="speech">${t('Well done, you were a great help.')} ${after}</p>
     ${paperHTML([cat])}
     <div class="row-end"><button class="btn primary" data-go="${S.phase === 'toHome' ? 'map' : 'home'}">${t('Take {n} home', catP(cat))}</button></div>`;
+  panel.scrollTop = 0;
 }
 
 function markVisited(cat) {
@@ -801,6 +802,7 @@ function checkupReport(cat, panel, findings) {
       ${canAskNotif ? `<button class="btn ghost" id="notif-btn">${t('Turn on reminders')}</button>` : ''}
       <button class="btn primary" data-go="${S.phase === 'toHome' || S.phase !== 'free' ? 'map' : 'home'}">${S.phase === 'toHome' ? t('Take {n} home', catP(cat)) : S.phase === 'free' ? t('Go home') : t('Open map')}</button>
     </div>`;
+  panel.scrollTop = 0;
   const nb = $('#notif-btn');
   if (nb) nb.onclick = async () => {
     const r = await Notification.requestPermission();
@@ -959,6 +961,9 @@ function itemCard(it) {
 // scaled to the screen, so furniture and cat poses line up at any size.
 const ROOM_W = 1000;
 const HOUSE_H = 450;
+// A phone held upright: the house (or the lake, or the vet's table) stays on screen
+// and only the panel under it scrolls. Keep in step with the media query in styles.css.
+const PINNED = '(max-width: 760px) and (min-height: 520px)';
 const ROOM_NAMES = {
   living: 'Living room', kitchen: 'Kitchen', bedroom: 'Bedroom', bathroom: 'Bathroom', garden: 'Garden',
   ...Object.fromEntries(HOUSE_ROOMS.map((r) => [r.id, r.name])),
@@ -1185,8 +1190,10 @@ function renderHome() {
       </div>
       <div class="obj-menu" id="obj-menu" hidden></div>
     </div>
-    <p class="house-hint">${S.cats.length > 1 ? t('Walk through the house and tap things to let the selected cat use them. Tap a cat for quick actions.') : t('Walk through the house and tap things to let {n} use them. Tap a cat for quick actions.', catP(cat))}</p>
-    <div class="card home-panel" id="home-panel"></div>`;
+    <div class="home-below">
+      <p class="house-hint">${S.cats.length > 1 ? t('Walk through the house and tap things to let the selected cat use them. Tap a cat for quick actions.') : t('Walk through the house and tap things to let {n} use them. Tap a cat for quick actions.', catP(cat))}</p>
+      <div class="card home-panel" id="home-panel"></div>
+    </div>`;
 
   drawFurniture();
   actors = [];
@@ -1214,7 +1221,8 @@ function setupHouse() {
   const house = $('#house');
   const wrap = $('#house-wrap');
   const fit = () => {
-    const hgt = clamp(window.innerHeight * 0.5, 250, 470);
+    // On a phone the house is smaller, so the buttons under it fit on screen too.
+    const hgt = matchMedia(PINNED).matches ? clamp(window.innerHeight * 0.36, 180, 400) : clamp(window.innerHeight * 0.5, 250, 470);
     houseScale = hgt / HOUSE_H;
     const track = $('#track');
     if (!track) return;
@@ -1323,6 +1331,7 @@ function openObjectMenu(key, el) {
   if (!def || !curActor()) return;
   const opts = def.options();
   const menu = $('#obj-menu');
+  menu.classList.remove('cat-menu');
   const p = catP(cur());
   menu.innerHTML = `<b>${t(def.name)}</b>${opts.map((o, i) => `<button class="btn small ${o.act ? '' : 'let'}" data-opt="${i}">${t(o.label, p)}</button>`).join('')}`;
   placeMenu(menu, el);
@@ -1355,6 +1364,7 @@ function openCatMenu(id, el) {
   const lvl = annoyLevel(cat);
   const status = cat.sick ? `<span class="sick-tag">${t('sick: {hint}', catP(cat, { hint: t(ILLNESSES[cat.sick].hint, catP(cat)) }))}</span>`
     : lvl >= 40 ? `<span class="sick-tag">${t('Getting annoyed: give {n} some space', catP(cat))}</span>` : `${t(PERSONALITIES[cat.personality].label, catP(cat))} · ${shortAge(cat)}`;
+  menu.classList.add('cat-menu');
   menu.innerHTML = `<b>${h(cat.name)}</b><small class="muted">${status}</small>${opts.map(([k, l]) => `<button class="btn small" data-a="${k}">${t(l, catP(cat))}</button>`).join('')}`;
   placeMenu(menu, el.querySelector('.actor-cat') || el);
   menu.onclick = (e) => {

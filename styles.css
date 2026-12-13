@@ -1881,6 +1881,58 @@ button.chip.warn:hover { background: #fbd6d4; }
   #objective { margin: 0 8px 6px; }
 }
 
+/* ---- phones held upright -------------------------------------------------- */
+/* The picture (house, lake, vet's table) stays on screen and only the panel of
+   buttons under it scrolls, so you can tap a button and watch what happens.
+   Keep the query in step with PINNED in js/main.js. */
+@media (max-width: 760px) and (min-height: 520px) {
+  #hud { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .hud-day { font-size: .95rem; }
+  .hud-cat { display: none; }
+  #objective { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px 10px; font-size: .88rem; }
+  #objective::-webkit-scrollbar { display: none; }
+  #objective > * { flex: none; white-space: nowrap; }
+  #nav { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  #nav button { padding: 4px; }
+  #toasts { bottom: 70px; }
+
+  #scene.scene-home, #scene.scene-lake, #scene.scene-vet { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* home */
+  .house-nav, .house-wrap { flex: none; }
+  .home-below { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 8px 0 12px; }
+  .home-below .home-panel { margin: 0 8px; padding: 12px; }
+  .home-below .house-hint { order: 1; margin: 10px 12px 0; }
+  .cat-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -2px -12px 10px; padding: 2px 12px; }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab { flex: none; }
+  .home-grid { gap: 12px; }
+  .home-grid .actions { order: -1; gap: 6px; }
+  .actions > .btn { order: 1; }
+  .actions > .meals { order: 2; margin-top: 4px; }
+  .btn.act, .actions .btn.sleep { padding: 7px 12px; font-size: .92rem; }
+  .obj-menu { max-height: calc(100% - 16px); overflow-y: auto; }
+  .obj-menu.cat-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(320px, calc(100% - 16px)); }
+  .obj-menu.cat-menu b, .obj-menu.cat-menu small { grid-column: 1 / -1; }
+
+  /* lake */
+  .lake-scene { flex: none; height: clamp(200px, 36vh, 380px); height: clamp(200px, 36svh, 380px); }
+  .lake-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 8px; padding: 12px; }
+
+  /* vet */
+  .scene-vet .vet-room { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 6px 16px 0; }
+  .scene-vet .vet-sign { display: none; }
+  .vet-pick { flex: none; margin: 0 0 6px; }
+  .vet-view { flex: none; margin-top: 0; }
+  .vet-stage { width: 115%; margin-left: -15%; }
+  .vet-panel { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; margin: 8px auto; padding: 12px; }
+  .vet-panel .speech { margin-bottom: 0; }
+  .vet-panel .speech { padding: 8px 12px; }
+  .tool-tray { gap: 6px; margin: 8px 0; }
+  .tool { flex-direction: row; justify-content: flex-start; text-align: left; padding: 6px; gap: 6px; }
+  .tool svg { width: 26px; height: 26px; flex: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
