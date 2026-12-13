@@ -151,20 +151,24 @@ FORE = [(-0.22, -0.32), (0.55, -0.27), (1.40, -0.20), (1.98, -0.19), (2.10, 0.0)
 MC = [(-0.12, -0.19), (0.30, -0.19), (0.60, -0.18), (0.72, 0.0), (0.60, 0.19), (0.30, 0.19),
       (-0.12, 0.19), (-0.20, 0.0)]
 # toes: drawn in the toes node, x forward along the ground when flat, y down
-TOES = [(-0.24, -0.26), (0.12, -0.24), (0.40, -0.12), (0.47, 0.03), (0.36, 0.13), (0.0, 0.15),
-        (-0.24, 0.10), (-0.32, -0.08)]
-# front paws are rounder and more compact, with the toes showing
+TOES = [(-0.20, -0.23), (0.06, -0.24), (0.24, -0.18), (0.34, -0.06), (0.33, 0.07), (0.22, 0.14),
+        (0.0, 0.15), (-0.18, 0.11), (-0.26, -0.06)]
+# front paws are a little rounder
 TOES_F = [(-0.20, -0.24), (0.08, -0.25), (0.28, -0.19), (0.38, -0.06), (0.37, 0.07), (0.25, 0.15),
           (0.0, 0.16), (-0.20, 0.12), (-0.28, -0.06)]
-TOE_LINES = [[(0.15, -0.22), (0.18, -0.09)], [(0.28, -0.16), (0.31, -0.05)]]
+TOE_LINES = {"F": [[(0.15, -0.22), (0.18, -0.09)], [(0.28, -0.16), (0.31, -0.05)]],
+             "H": [[(0.12, -0.21), (0.15, -0.09)], [(0.24, -0.16), (0.27, -0.05)]]}
 
-HEAD_K = 1.22
-HEAD = [(-0.55, 0.82), (0.05, 0.95), (0.62, 0.74), (0.98, 0.38), (1.18, 0.12), (1.31, -0.04),
-        (1.26, -0.22), (1.12, -0.38), (0.86, -0.56), (0.35, -0.70), (-0.30, -0.64), (-0.85, -0.30),
-        (-1.00, 0.22)]
-EAR_NEAR = [(-0.58, 0.62), (-0.36, 1.25), (-0.22, 1.82), (0.06, 1.38), (0.28, 0.82)]
-EAR_INNER = [(-0.22, 1.66), (-0.02, 1.30), (0.16, 0.92), (-0.12, 0.95), (-0.30, 1.22)]
-EAR_FAR = [(0.05, 0.75), (0.22, 1.30), (0.42, 1.74), (0.58, 1.25), (0.72, 0.62)]
+HEAD_K = 1.26
+# side view: round skull, a short nose with a slight stop, a whisker pad, a small chin
+HEAD = [(-0.82, 0.58), (-0.38, 0.92), (0.12, 0.98), (0.55, 0.86), (0.84, 0.62), (0.98, 0.38),
+        (1.04, 0.22), (1.12, 0.10), (1.20, -0.02), (1.15, -0.13), (1.10, -0.25), (1.00, -0.34),
+        (0.90, -0.41), (0.78, -0.48), (0.45, -0.55), (0.00, -0.60), (-0.38, -0.62), (-0.74, -0.42),
+        (-0.92, -0.05)]
+# ears: broad at the base, about half the head's height, set towards the back of the skull
+EAR_NEAR = [(-0.66, 0.70), (-0.50, 1.18), (-0.30, 1.60), (-0.02, 1.26), (0.20, 0.88)]
+EAR_INNER = [(-0.31, 1.47), (-0.12, 1.22), (0.06, 0.92), (-0.20, 0.92), (-0.38, 1.16)]
+EAR_FAR = [(-0.08, 0.86), (0.02, 1.24), (0.14, 1.56), (0.36, 1.22), (0.54, 0.80)]
 
 
 def head_pt(x, z):
@@ -224,11 +228,10 @@ def draw_leg(r, nodes, kind, col, far):
         add_path(r, sh, U([(-0.2, 0.08), (1.0, 0.1), (1.1, 0.4), (-0.2, 0.5)]), sharp=(0, 1, 2, 3))
         fill(r, sh, stripe, 0.9)
         clip(r, sh, fills[2])
-    else:
-        sh = r.add("Shape", toes, name="Ftoelines")
-        for ln in TOE_LINES:
-            add_path(r, sh, U(ln), closed=False)
-        stroke(r, sh, mix(LINE, base, LINE_MIX), 1.0, 0.7)
+    sh = r.add("Shape", toes, name=f"{kind}toelines")
+    for ln in TOE_LINES[kind]:
+        add_path(r, sh, U(ln), closed=False)
+    stroke(r, sh, mix(LINE, base, LINE_MIX), 1.0, 0.7)
 
 
 def _bone_frame(root, joint):
@@ -404,15 +407,20 @@ def build(coat="tabbyBrown"):
     add_path(r, hd, [head_pt(*p) for p in HEAD])
     grad_fill(r, hd, head_pt(0, 0.95), head_pt(0, -0.7),
               [(0, col["top"]), (0.5, col["base"]), (0.8, mix(col["base"], col["belly"], 0.55)), (1, col["belly"])])
-    muzzle = r.add("Shape", head, name="muzzle")
-    add_path(r, muzzle, [head_pt(*p) for p in [(0.70, -0.05), (1.05, 0.02), (1.24, -0.12), (1.10, -0.40), (0.75, -0.50), (0.55, -0.30)]])
+    muzzle = r.add("Shape", head, name="muzzle")    # whisker pad, lips and chin
+    add_path(r, muzzle, [head_pt(*p) for p in [(0.74, -0.02), (1.06, 0.06), (1.22, -0.08), (1.12, -0.32),
+                                                 (0.90, -0.46), (0.58, -0.46), (0.55, -0.22)]])
     fill(r, muzzle, col["belly"], 0.8)
     clip(r, muzzle, hd)
     hm = r.add("Shape", head, name="headstripes")
-    for x0 in (0.05, 0.30, 0.55):    # forehead "M" lines seen side on
-        add_path(r, hm, [head_pt(*p) for p in [(x0 - 0.06, 1.0), (x0 + 0.06, 1.0), (x0 + 0.12, 0.55), (x0 + 0.05, 0.5)]], sharp=(0, 1))
-    add_path(r, hm, [head_pt(*p) for p in [(0.38, 0.12), (0.05, 0.12), (-0.45, 0.02), (-0.55, -0.08), (-0.2, -0.04), (0.38, 0.02)]])
-    add_path(r, hm, [head_pt(*p) for p in [(0.30, -0.22), (-0.10, -0.24), (-0.50, -0.35), (-0.45, -0.42), (-0.05, -0.34), (0.30, -0.30)]])
+    # the forehead "M" runs back over the crown as lines along the top of the head
+    for k, (z0, z1) in enumerate(((0.80, 0.86), (0.60, 0.68))):
+        x0 = 0.62 - 0.12 * k
+        add_path(r, hm, [head_pt(*p) for p in [(x0, z0), (0.15, z1 + 0.05), (-0.45, z1 - 0.03), (-0.80, z1 - 0.22),
+                                                (-0.80, z1 - 0.36), (-0.45, z1 - 0.17), (0.15, z1 - 0.09), (x0, z0 - 0.08)]])
+    # a line back from the outer corner of the eye, and one across the cheek
+    add_path(r, hm, [head_pt(*p) for p in [(0.40, 0.24), (0.10, 0.20), (-0.40, 0.06), (-0.52, -0.04), (-0.18, 0.04), (0.40, 0.16)]])
+    add_path(r, hm, [head_pt(*p) for p in [(0.36, -0.14), (-0.05, -0.18), (-0.48, -0.32), (-0.42, -0.40), (-0.02, -0.28), (0.36, -0.22)]])
     fill(r, hm, col["stripe"], 0.85)
     clip(r, hm, hd)
     hl = r.add("Shape", head, name="headline")
@@ -427,27 +435,29 @@ def build(coat="tabbyBrown"):
     fill(r, inner, mix(col["nose"], col["belly"], 0.45), 0.9)
     clip(r, inner, ear)
     # eye: almond seen side on, with a slit pupil and a highlight
-    ex, ez = 0.66, 0.22
+    # (big, near the front of the face; the cornea bulges forward)
+    ex, ez = 0.64, 0.26
     eye = r.add("Shape", head, name="eye")
-    add_path(r, eye, [head_pt(ex + dx, ez + dz) for dx, dz in [(-0.24, 0.0), (0.0, 0.14), (0.19, 0.05), (0.15, -0.10), (-0.07, -0.12)]], sharp=(0,))
+    add_path(r, eye, [head_pt(ex + dx, ez + dz) for dx, dz in [(-0.22, 0.01), (-0.04, 0.16), (0.14, 0.12), (0.21, -0.01),
+                                                               (0.13, -0.13), (-0.06, -0.12)]], sharp=(0,))
     fill(r, eye, col["eye"])
-    stroke(r, eye, "#1d140d", 1.6, 0.9)
+    stroke(r, eye, "#1d140d", 1.8, 0.9)
     pupil = r.add("Shape", head, name="pupil")
-    add_path(r, pupil, [head_pt(ex + dx, ez + dz) for dx, dz in [(0.05, 0.13), (0.10, 0.0), (0.05, -0.13), (0.0, 0.0)]], sharp=(0, 2))
+    add_path(r, pupil, [head_pt(ex + dx, ez + dz) for dx, dz in [(0.08, 0.16), (0.13, 0.0), (0.08, -0.15), (0.03, 0.0)]], sharp=(0, 2))
     fill(r, pupil, "#120c08")
     clip(r, pupil, eye)
-    glint = r.add("Shape", head, name="glint", x=head_pt(ex + 0.1, ez + 0.04)[0], y=head_pt(ex + 0.1, ez + 0.04)[1])
+    glint = r.add("Shape", head, name="glint", x=head_pt(ex + 0.08, ez + 0.07)[0], y=head_pt(ex + 0.08, ez + 0.07)[1])
     r.add("Ellipse", glint, ewidth=2.2, eheight=2.2)
     fill(r, glint, "#ffffff", 0.9)
     nose = r.add("Shape", head, name="nose")
-    add_path(r, nose, [head_pt(*p) for p in [(1.12, 0.02), (1.30, 0.0), (1.30, -0.10), (1.18, -0.12)]], sharp=(1, 2))
+    add_path(r, nose, [head_pt(*p) for p in [(1.08, 0.06), (1.20, -0.01), (1.18, -0.10), (1.10, -0.08)]], sharp=(1,))
     fill(r, nose, col["nose"])
     mouth = r.add("Shape", head, name="mouth")
-    add_path(r, mouth, [head_pt(*p) for p in [(1.25, -0.16), (1.12, -0.36), (0.92, -0.42)]], closed=False)
+    add_path(r, mouth, [head_pt(*p) for p in [(1.15, -0.13), (1.10, -0.28), (0.98, -0.36), (0.82, -0.38)]], closed=False)
     stroke(r, mouth, LINE, 1.2, 0.6)
     wh = r.add("Shape", head, name="whiskers")
     for a, l, bend in ((-0.05, 1.25, 0.10), (-0.22, 1.2, 0.12), (0.12, 1.15, 0.06)):
-        x0, z0 = 1.02, -0.20
+        x0, z0 = 0.98, -0.20
         pts2 = [(x0, z0), (x0 + 0.5 * l, z0 + a * l * 0.5 + bend), (x0 + l, z0 + a * l)]
         add_path(r, wh, [head_pt(*p) for p in pts2], closed=False)
     stroke(r, wh, "#f4efe6", 0.7, 0.85)
