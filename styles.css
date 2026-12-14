@@ -1885,18 +1885,18 @@ button.chip.warn:hover { background: #fbd6d4; }
 /* js/main.js (updateLayout) sets body[data-layout] for the house, the lake and the vet:
    stack: the picture on top, and only the panel of buttons under it scrolls;
    side: on wide screens the picture on the left and the panel on the right;
-   scroll: on small, short screens the whole scene scrolls as one page.
+   scroll: on tablets, and on small, short screens, the whole scene scrolls as one page.
    body[data-panel="narrow"]: the panel is one narrow column, with the buttons first. */
 
 /* Phones held upright: a slimmer header and tab bar. */
-@media (max-width: 760px) and (min-height: 520px) {
-  #hud { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
-  .hud-day { font-size: .95rem; }
-  .hud-cat { display: none; }
-  #objective { padding: 5px 10px; font-size: .88rem; }
-  #nav { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
-  #nav button { padding: 4px; }
-  #toasts { bottom: 70px; }
+@media (max-width: 760px) {
+  body[data-layout="stack"] #hud { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  body[data-layout="stack"] .hud-day { font-size: .95rem; }
+  body[data-layout="stack"] .hud-cat { display: none; }
+  body[data-layout="stack"] #objective { padding: 5px 10px; font-size: .88rem; }
+  body[data-layout="stack"] #nav { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  body[data-layout="stack"] #nav button { padding: 4px; }
+  body[data-layout="stack"] #toasts { bottom: 70px; }
 }
 /* The objective chips stay on one row that you swipe, so the header keeps its height. */
 body:not([data-layout="scroll"]) #objective { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }

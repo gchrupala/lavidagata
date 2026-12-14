@@ -55,12 +55,15 @@ function boot() {
 // screen while you tap the buttons (styles.css reads body[data-layout]):
 // side: the picture on the left and the panel of buttons on the right (wide screens);
 // stack: the picture on top and only the panel under it scrolls (upright screens);
-// scroll: the whole scene scrolls as one page (small, short screens).
+// scroll: the whole scene scrolls as one page (tablets, and small, short screens).
 // data-panel="narrow" when the panel is one narrow column, with the buttons first.
 function updateLayout() {
   const w = Math.min(window.innerWidth, 1200), h = window.innerHeight;
-  const layout = w >= 600 && w / h >= 1.25 ? 'side' : h >= 520 ? 'stack' : 'scroll';
-  const narrow = layout === 'side' || w <= 760;
+  // A tablet (a touch screen at least 600px on its short side) keeps the scrolling
+  // layout: the house is big there, and the buttons are an easy scroll away.
+  const tablet = matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, h) >= 600;
+  const layout = tablet ? 'scroll' : w >= 600 && w / h >= 1.25 ? 'side' : h >= 520 ? 'stack' : 'scroll';
+  const narrow = !tablet && (layout === 'side' || w <= 760);
   const b = document.body.dataset;
   if (b.layout !== layout) b.layout = layout;
   if (b.panel !== (narrow ? 'narrow' : 'wide')) b.panel = narrow ? 'narrow' : 'wide';
