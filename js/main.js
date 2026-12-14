@@ -51,22 +51,18 @@ function boot() {
   setInterval(tick, 1000);
 }
 
-// How the house, the lake and the vet are laid out, so their picture stays on
-// screen while you tap the buttons (styles.css reads body[data-layout]):
-// side: the picture on the left and the panel of buttons on the right (wide screens);
-// stack: the picture on top and only the panel under it scrolls (upright screens);
-// scroll: the whole scene scrolls as one page (tablets, and small, short screens).
-// data-panel="narrow" when the panel is one narrow column, with the buttons first.
+// On a phone the house, the lake and the vet stay on screen while you tap the buttons
+// (styles.css reads body[data-phone] and body[data-layout]):
+// stack: held upright, the picture on top and only the panel under it scrolls;
+// side: on its side, the picture on the left and the panel on the right;
+// scroll: tablets, desktops and very small phones keep the page that scrolls as a whole.
 function updateLayout() {
-  const w = Math.min(window.innerWidth, 1200), h = window.innerHeight;
-  // A tablet (a touch screen at least 600px on its short side) keeps the scrolling
-  // layout: the house is big there, and the buttons are an easy scroll away.
-  const tablet = matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, h) >= 600;
-  const layout = tablet ? 'scroll' : w >= 600 && w / h >= 1.25 ? 'side' : h >= 520 ? 'stack' : 'scroll';
-  const narrow = !tablet && (layout === 'side' || w <= 760);
-  const b = document.body.dataset;
-  if (b.layout !== layout) b.layout = layout;
-  if (b.panel !== (narrow ? 'narrow' : 'wide')) b.panel = narrow ? 'narrow' : 'wide';
+  const w = window.innerWidth, h = window.innerHeight;
+  // A phone: a touch screen less than 600px on its short side.
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(w, h) < 600;
+  const layout = !phone ? 'scroll' : w >= 600 && w / h >= 1.25 ? 'side' : h >= 520 ? 'stack' : 'scroll';
+  if (document.body.dataset.layout !== layout) document.body.dataset.layout = layout;
+  if (document.body.hasAttribute('data-phone') !== phone) document.body.toggleAttribute('data-phone', phone);
 }
 
 // ---------------------------------------------------------------------------
@@ -1238,10 +1234,10 @@ function setupHouse() {
   const house = $('#house');
   const wrap = $('#house-wrap');
   const fit = () => {
-    // Leave room for the buttons: beside the house it fills the height, above them it is smaller.
+    // On a phone, leave room for the buttons: beside them the house fills the height, above them it is smaller.
     const layout = document.body.dataset.layout;
     const hgt = layout === 'side' ? clamp(sceneEl.clientHeight - wrap.offsetTop - 10, 150, 470)
-      : layout === 'stack' ? clamp(window.innerHeight * (window.innerWidth > 760 ? 0.42 : 0.36), 180, 470)
+      : layout === 'stack' ? clamp(window.innerHeight * 0.36, 180, 400)
       : clamp(window.innerHeight * 0.5, 250, 470);
     houseScale = hgt / HOUSE_H;
     const track = $('#track');
