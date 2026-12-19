@@ -620,8 +620,8 @@ function gainTreasure(id) {
   const fresh = !S.lake.found.includes(id);
   if (fresh) S.lake.found.push(id);
   track(S, 'treasures');
-  // The first bottle, and many after it, carry a real call for help.
-  if (id === 'bottle' && !S.lake.sos && (fresh || chance(0.6))) {
+  // The first bottle, and four in five after it, carry a real call for help.
+  if (id === 'bottle' && !S.lake.sos && (fresh || chance(0.8))) {
     startSOS();
     findsLabel();
     return;

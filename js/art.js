@@ -1,5 +1,5 @@
 // Small hand-drawn SVG art: icons, shop items, furniture, buildings.
-import { OWNER_DEFAULT } from './data.js';
+import { OWNER_DEFAULT, OWNER_DRESSES } from './data.js';
 import { t } from './i18n.js';
 
 const svg = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
@@ -594,6 +594,81 @@ export const POND = paint('0 0 160 90', (g) => `
   <path d="M8 46 v-16 M13 44 v-20 M146 50 v-14 M151 48 v-18" stroke="#4d8a4a" stroke-width="2.5" stroke-linecap="round"/>
   <ellipse cx="13" cy="24" rx="2.5" ry="6" fill="#8b5a2b"/><ellipse cx="151" cy="30" rx="2.5" ry="6" fill="#8b5a2b"/>`);
 
+// Little extras around the map: neighbours, a windmill, a playground and things that move.
+const COTTAGE = (roof, wall) => paint('0 0 60 58', (g) => `
+  <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 30, 55, 26, 3.4)}
+  <rect x="40" y="8" width="6" height="13" fill="#a0522d" ${S}/>
+  <g class="smoke" fill="#fff" opacity=".8"><circle cx="43" cy="4" r="2.6"/><circle cx="46" cy="-1" r="2"/><circle cx="42" cy="-5" r="1.6"/></g>
+  <rect x="10" y="25" width="40" height="29" rx="2" fill="${wall}" ${S}/>
+  <path d="M4 27 L30 6 L56 27 Z" fill="${roof}" ${S}/><path d="M12 22 L30 8 L48 22" stroke="#fff" stroke-opacity=".25" stroke-width="1.4" fill="none"/>
+  <rect x="25.5" y="37" width="9" height="17" rx="4" fill="#8b5a2b" ${S}/><circle cx="32.4" cy="46" r=".9" fill="#f2c14e"/>
+  <g fill="#fff3c4" stroke="#8b623d" stroke-width="1.2"><rect x="14" y="32" width="8" height="8" rx="1"/><rect x="38" y="32" width="8" height="8" rx="1"/></g>
+  <path d="M18 32 v8 M14 36 h8 M42 32 v8 M38 36 h8" stroke="#8b623d" stroke-width=".9"/>
+  <rect x="13" y="40.4" width="10" height="2.6" rx="1" fill="#6fae6a"/><rect x="37" y="40.4" width="10" height="2.6" rx="1" fill="#6fae6a"/>
+  <g fill="#f28bb6"><circle cx="15.5" cy="40.4" r="1.1"/><circle cx="19.5" cy="40" r="1.1"/><circle cx="40" cy="40.4" r="1.1"/><circle cx="44" cy="40" r="1.1"/></g>`);
+export const MAP_ART = {
+  cottageBlue: COTTAGE('#5b8fc9', '#fdf3e1'),
+  cottageGreen: COTTAGE('#6a9f5a', '#fbe7d6'),
+  windmill: paint('0 0 60 80', (g) => `
+    <defs>${LG(g('w'), [[0, '#fbf1dc'], [1, '#e8d6b4']], 1, 0)}${SHADOW(g('sh'))}</defs>${shade(g('sh'), 30, 77, 18, 3)}
+    <path d="M19.5 77 L24 34 H36 L40.5 77 Z" fill="url(#${g('w')})" ${S}/>
+    <path d="M21.5 37 Q30 24 38.5 37 Z" fill="#c0504d" ${S}/>
+    <rect x="26.5" y="63" width="7" height="14" rx="3.5" fill="#8b5a2b" ${S}/><circle cx="30" cy="50" r="3" fill="#fff3c4" stroke="#8b623d" stroke-width="1.2"/>
+    <g class="mill-blades">${[0, 90, 180, 270].map((a) => `<g transform="rotate(${a} 30 32)"><rect x="29" y="7" width="2" height="25" fill="#8b623d"/><rect x="31" y="8" width="7" height="19" fill="#fbf8f2" stroke="#8b623d" stroke-width="1"/><path d="M31 13 h7 M31 18 h7 M31 23 h7" stroke="#d8c59a" stroke-width=".8"/></g>`).join('')}
+    <circle cx="30" cy="32" r="2.6" fill="#8b623d"/></g>`),
+  swings: paint('0 0 72 58', (g) => `
+    <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 36, 55, 30, 3)}
+    <rect x="20" y="49" width="32" height="7" rx="3.5" fill="#ecd394" stroke="#c9a65a" stroke-width="1"/>
+    <g class="swing"><path d="M23 10 V42 M31 10 V42" stroke="#8b623d" stroke-width="1.2"/><rect x="21" y="41" width="12" height="3.4" rx="1.4" fill="#4f8fd6" stroke="#2f5f9a" stroke-width=".8"/></g>
+    <g class="swing s2"><path d="M41 10 V42 M49 10 V42" stroke="#8b623d" stroke-width="1.2"/><rect x="39" y="41" width="12" height="3.4" rx="1.4" fill="#f2a541" stroke="#b8752a" stroke-width=".8"/></g>
+    <path d="M7 55 L13 10 L19 55 M53 55 L59 10 L65 55" stroke="#c0504d" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M11 10 H61" stroke="#a5242a" stroke-width="3.6" stroke-linecap="round"/>`),
+  bench: paint('0 0 66 54', (g) => `
+    <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 28, 51, 24, 2.6)}
+    <path d="M54 51 V12" stroke="#3b3b3b" stroke-width="2.6"/><path d="M49 12 h10 l-1.6 -7 h-6.8 Z" fill="#3b3b3b"/><rect x="51.4" y="5.6" width="5.2" height="5.6" fill="#fff3c4"/><circle cx="54" cy="8.4" r="8" fill="#fff3c4" opacity=".25"/>
+    <path d="M10 39 v11 M40 39 v11" stroke="#3b3b3b" stroke-width="2.4"/>
+    <g fill="#b07a4a" stroke="#7a5233" stroke-width="1"><rect x="5" y="23" width="40" height="3.6" rx="1"/><rect x="5" y="28.6" width="40" height="3.6" rx="1"/><rect x="4" y="35" width="42" height="4.2" rx="1"/></g>
+    <path d="M7 26.6 v8.4 M43 26.6 v8.4" stroke="#3b3b3b" stroke-width="2"/>`),
+  garden: paint('0 0 76 48', (g) => `
+    <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 38, 45, 36, 3)}
+    <rect x="4" y="10" width="68" height="30" rx="6" fill="#9b6b45" ${S}/>
+    <path d="M9 19 H67 M9 27 H67 M9 35 H67" stroke="#7a5233" stroke-width="1.4" stroke-linecap="round"/>
+    ${[12, 21, 30, 39, 48, 57, 66].map((x) => `<path d="M${x} 18 l-2.4 -5 M${x} 18 v-6 M${x} 18 l2.4 -5" stroke="#4d8a4a" stroke-width="1.4" stroke-linecap="round"/><path d="M${x - 1.4} 18.4 h2.8 l-1.4 2 Z" fill="#f2a541"/>`).join('')}
+    ${[14, 26, 38, 50, 62].map((x) => `<circle cx="${x}" cy="25.6" r="3.6" fill="#8bc47a" stroke="#4d8a4a" stroke-width=".9"/><circle cx="${x}" cy="25.6" r="1.6" fill="#c3e6a8"/>`).join('')}
+    ${[18, 30, 42, 54].map((x) => `<circle cx="${x}" cy="33.6" r="2.6" fill="#e0453a" stroke="#a5242a" stroke-width=".7"/><path d="M${x} 31 l-1 -2.4 M${x} 31 l1.2 -2.4" stroke="#4d8a4a" stroke-width="1"/>`).join('')}
+    <path d="M2 41 H74 M2 45.4 H74" stroke="#fbf8f2" stroke-width="1.6"/>
+    <g fill="#fbf8f2" stroke="rgba(60,40,30,.3)" stroke-width=".7">${Array.from({ length: 12 }, (_, i) => `<path d="M${3 + i * 6.2} 48 v-9 l1.5 -2 l1.5 2 v9 Z"/>`).join('')}</g>`),
+  balloon: paint('0 0 40 58', (g) => `
+    <path d="M20 2 C8 2 3 12 5 21 C7 29 14 33 16 38 H24 C26 33 33 29 35 21 C37 12 32 2 20 2 Z" fill="#e0453a" ${S}/>
+    <path d="M20 2 C13 5 12 28 17 38 H23 C28 28 27 5 20 2 Z" fill="#f6d55c"/>
+    <path d="M20 2 C10 4 7 16 9 24 C10 29 14 33 16 38 M20 2 C30 4 33 16 31 24 C30 29 26 33 24 38" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" fill="none"/>
+    <path d="M16.5 38 L17 45 M23.5 38 L23 45" stroke="#8b623d" stroke-width="1"/>
+    <circle cx="20" cy="43" r="2.3" fill="#f2c9a4"/><path d="M17.7 42.4 q2.3 -3 4.6 0" fill="#6b4226"/>
+    <rect x="15" y="44.6" width="10" height="7.4" rx="1.5" fill="#b07a4a" stroke="#7a5233" stroke-width="1"/><path d="M15.4 48 h9.2" stroke="#7a5233" stroke-width=".8"/>`),
+  car: paint('0 0 40 26', () => `
+    <ellipse cx="20" cy="23.6" rx="17" ry="2" fill="rgba(40,30,20,.18)"/>
+    <path d="M3 19 V13 Q3 11 5 11 H10 L15 5 H27 Q29 5 30.5 7 L34 11 H36 Q38 11 38 13 V19 Z" fill="#4f8fd6" ${S}/>
+    <path d="M16 7 H21 V11 H12.4 Z M22.6 7 H27 L30.4 11 H22.6 Z" fill="#cfeaf7"/>
+    <circle cx="18.5" cy="9.6" r="1.6" fill="#f2c9a4"/>
+    <path d="M3 15 H38" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/>
+    <rect x="35.6" y="12.4" width="2.4" height="2" rx=".8" fill="#ffe27a"/><rect x="3" y="12.4" width="1.8" height="2" rx=".6" fill="#e0453a"/>
+    <g fill="#2b2b38"><circle cx="11" cy="19.4" r="3.6"/><circle cx="31" cy="19.4" r="3.6"/></g><g fill="#c0c6cc"><circle cx="11" cy="19.4" r="1.4"/><circle cx="31" cy="19.4" r="1.4"/></g>`),
+  cat: paint('0 0 36 40', (g) => `
+    <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 18, 38, 12, 2.4)}
+    <path class="map-tail" d="M24.5 35 C33 35 35 27 30.5 21" stroke="#e8954a" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+    <path d="M9 37 C8 26 12 20 18 20 C24 20 28 26 27 37 Z" fill="#e8954a" ${S}/>
+    <path d="M12 27 q2 1 3 3 M24 27 q-2 1 -3 3" stroke="#c46f2a" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <g fill="#fbf3e6"><ellipse cx="14.5" cy="36.4" rx="2.6" ry="1.6"/><ellipse cx="21.5" cy="36.4" rx="2.6" ry="1.6"/><ellipse cx="18" cy="27" rx="3.6" ry="5"/></g>
+    <path d="M10.6 12 L11.4 3 L17 8.6 Z M25.4 12 L24.6 3 L19 8.6 Z" fill="#e8954a" ${S}/><path d="M12.2 9.4 L12.6 5.6 L15 8 Z M23.8 9.4 L23.4 5.6 L21 8 Z" fill="#f6b6c4"/>
+    <circle cx="18" cy="14.4" r="8.2" fill="#e8954a" ${S}/>
+    <path d="M15 7.4 l.6 3 M18 6.6 v3 M21 7.4 l-.6 3" stroke="#c46f2a" stroke-width="1.1" stroke-linecap="round"/>
+    <g class="map-cat-eyes" fill="#2a1d17"><ellipse cx="14.8" cy="14" rx="1.2" ry="1.5"/><ellipse cx="21.2" cy="14" rx="1.2" ry="1.5"/></g>
+    <path d="M17 17 h2 l-1 1.2 Z" fill="#f08a9a"/><path d="M18 18.2 q-1.2 1.4 -2.4 .4 M18 18.2 q1.2 1.4 2.4 .4" stroke="#7a4a2a" stroke-width=".7" fill="none"/>
+    <path d="M12.6 17 l-4.4 -.6 M12.6 18.4 l-4.2 .8 M23.4 17 l4.4 -.6 M23.4 18.4 l4.2 .8" stroke="#fff" stroke-width=".6" opacity=".8"/>`),
+  butterfly: (c) => svg('0 0 20 16', `<g class="bf-wings" fill="${c}" stroke="rgba(60,40,30,.35)" stroke-width=".6"><ellipse cx="5.6" cy="6" rx="4.8" ry="4.2"/><ellipse cx="14.4" cy="6" rx="4.8" ry="4.2"/><ellipse cx="7" cy="11.4" rx="3.2" ry="2.8"/><ellipse cx="13" cy="11.4" rx="3.2" ry="2.8"/></g><g fill="#fff" opacity=".7"><circle cx="5" cy="5.4" r="1.2"/><circle cx="15" cy="5.4" r="1.2"/></g><rect x="9.2" y="3" width="1.6" height="11" rx=".8" fill="#3b2f2a"/><path d="M9.6 3.4 l-1.6 -2.6 M10.4 3.4 l1.6 -2.6" stroke="#3b2f2a" stroke-width=".6"/>`),
+  birds: svg('0 0 50 22', `<g fill="none" stroke="#4a4a52" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${[[6, 10], [22, 4], [38, 13]].map(([x, y]) => `<path class="bird-wing" d="M${x} ${y} q3 -3.4 6 0 q3 -3.4 6 0"/>`).join('')}</g>`),
+};
+
 // Painted when turned into text, so the words follow the current language.
 export const VET_POSTER = { toString: () => paint('0 0 90 120', (g) => `
   <defs>${LG(g('bg'), [[0, '#fff8ea'], [1, '#f6e6c8']])}</defs>
@@ -803,9 +878,51 @@ const HAIR = {
     top: '<path d="M33.5 20 C31 11 33.5 4 38 1.5 C42.5 4 45 11 42.5 20 Z"/>',
     front: '<path d="M25 23 C24 12 52 12 51 23 C45 19 31 19 25 23 Z" opacity=".35"/>',
   },
+  sidepony: {
+    back: '<path d="M49 17 C63 19 67 37 61 58 C58 50 57 38 50 27 Z"/>',
+    front: '<path d="M24 28 C21 9 55 7 53 25 C46 17 36 16 30 20 C27 22 25 25 24 28 Z"/>',
+    ties: [[51, 19.5, 3.2]],
+  },
+  ringlets: {
+    back: `<path d="M23 22 C19 40 20 56 23 64 Q38 69 53 64 C56 56 57 40 53 22 Z"/>${(() => { const one = [[22.5, 30, 4], [21, 38, 4], [20.5, 46, 4], [21, 54, 3.8], [22, 61.5, 3.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" stroke="rgba(0,0,0,.12)" stroke-width=".7"/>`).join(''); return one + FLIPX(one); })()}`,
+    front: '<circle cx="28.5" cy="16.5" r="6"/><circle cx="35" cy="13" r="6.5"/><circle cx="42" cy="13" r="6.5"/><circle cx="48" cy="16.5" r="6"/><circle cx="25" cy="22.5" r="4.4"/><circle cx="51.5" cy="22.5" r="4.4"/>',
+  },
+  sweep: {
+    back: '<path d="M24.4 25 C21.6 32 22 40 24 45 H40 C46 45 52 43 53.5 40 C55 33 54.6 29 52.6 25 Z"/>',
+    front: '<path d="M24 31 C18 9 57 5 53 26 C51 21 47 18.5 42 19.5 C35 21 29 25 24 31 Z"/>',
+  },
+  quiff: {
+    back: '',
+    front: '<path d="M25 24 C23 15 27 6 37 4.5 C47 3 56 9 52 23 C49 17 44 15.5 38 16 C33 16.5 28 19 25 24 Z"/><path d="M32 7 C37 4 45 5 48 10" stroke="rgba(255,255,255,.28)" stroke-width="1.4" fill="none" stroke-linecap="round"/>',
+  },
+  puffs: {
+    back: '',
+    top: (() => { const puff = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="7.4"/>${Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2; return `<circle cx="${r1(cx + 7 * Math.cos(a))}" cy="${r1(cy + 7 * Math.sin(a))}" r="2.6"/>`; }).join('')}`; return puff(24.5, 10.5) + puff(51.5, 10.5); })(),
+    front: '<path d="M24 26 C22 10 54 10 52 26 C48 17 28 17 24 26 Z"/>',
+    band: '<rect x="26" y="15.6" width="6" height="3" rx="1.5" transform="rotate(35 29 17)"/><rect x="44" y="15.6" width="6" height="3" rx="1.5" transform="rotate(-35 47 17)"/>',
+  },
+  twintails: {
+    back: `<path d="M27 13 C13 13 8 36 13 72 C17 60 21 40 31 22 Z"/>${FLIPX('<path d="M27 13 C13 13 8 36 13 72 C17 60 21 40 31 22 Z"/>')}`,
+    front: '<path d="M24 27 C21 9 55 9 52 27 C49 19 43 15 38 18 C33 15 27 19 24 27 Z"/>',
+    ties: [[26, 14.5, 3], [50, 14.5, 3]],
+  },
+  sidebraid: {
+    back: '<path d="M24.4 25 C21.6 31 22 36 24 40 H52 C54 36 54.6 31 52.6 25 Z"/>',
+    front: `<path d="M23.5 29 C20 8 56 6 53 25 C48 17 40 15 33 18 C28 21 25 25 23.5 29 Z"/>${[[24.6, 34, 3.6], [25.6, 39.6, 3.6], [26.4, 45.2, 3.5], [27, 50.8, 3.3], [27.4, 56.2, 3.1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" stroke="rgba(0,0,0,.14)" stroke-width=".7"/>`).join('')}<path d="M25.6 59.5 l1.8 6 l1.8 -6 Z"/>`,
+    ties: [[27.4, 59.6, 1.9]],
+  },
+  locs: {
+    back: (() => { const one = [[19.5, 20, 44], [24, 22, 48], [28.5, 26, 42]].map(([x, y, h]) => `<rect x="${x}" y="${y}" width="5" height="${h}" rx="2.5" stroke="rgba(0,0,0,.15)" stroke-width=".8"/>`).join(''); return `<path d="M24 20 C22 30 22 50 24 62 H52 C54 50 54 30 52 20 Z"/>${one}${FLIPX(one)}`; })(),
+    front: '<path d="M24 27 C21 9 55 9 52 27 C49 19 43 15 38 18 C33 15 27 19 24 27 Z"/><rect x="22" y="21" width="3.8" height="25" rx="1.9" stroke="rgba(0,0,0,.15)" stroke-width=".8"/><rect x="50.2" y="21" width="3.8" height="25" rx="1.9" stroke="rgba(0,0,0,.15)" stroke-width=".8"/>',
+  },
 };
-const SLEEVE = { tee: 0.42, long: 1, tank: 0, puff: 0, hoodie: 1, turtleneck: 1, jacket: 1, dress: 0 };
-const HAT_HIDES_TOP = new Set(['cap', 'beanie', 'sunhat', 'hardhat']);
+const SLEEVE = { tee: 0.42, long: 1, tank: 0, puff: 0, shirt: 1, sailor: 0.42, hoodie: 1, sweater: 1, turtleneck: 1, cardigan: 1, jacket: 1, raincoat: 1, dress: 0, gown: 0 };
+const CUFFS = new Set(['hoodie', 'turtleneck', 'sweater', 'shirt', 'cardigan', 'raincoat']);
+const PUFFS = new Set(['puff', 'dress', 'gown']);
+const NO_MOTIF = new Set(['jacket', 'cardigan', 'raincoat']);
+const FILL_PATTERNS = new Set(['stripes', 'dots', 'checks', 'zigzag', 'leopard']);
+const HAT_HIDES_TOP = new Set(['cap', 'beanie', 'sunhat', 'hardhat', 'beret', 'party', 'santa', 'witch', 'pirate']);
+const starPath = (cx, cy, R, r) => `M${Array.from({ length: 10 }, (_, i) => { const a = (i * 36 - 90) * Math.PI / 180; const d = i % 2 ? r : R; return `${r1(cx + d * Math.cos(a))} ${r1(cy + d * Math.sin(a))}`; }).join(' L')} Z`;
 
 export function ownerSVG(look, pose = 'stand', view = 'full') {
   const L = { ...OWNER_DEFAULT, ...look };
@@ -815,32 +932,40 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
     const sk = `fill="${skin}" stroke="rgba(90,50,30,.35)" stroke-width="1.1"`;
     const ol = `stroke="${OL}" stroke-width="1.1"`;
     const ts = SLEEVE[L.topStyle] != null ? L.topStyle : 'tee';
-    const dress = ts === 'dress';
-    const bottom = dress ? 'dress' : L.bottom;
+    const dress = OWNER_DRESSES.includes(ts);
+    const bottom = dress ? ts : L.bottom;
     const light = isLight(top);
     const ink = light ? 'rgba(60,40,30,.2)' : 'rgba(255,255,255,.5)';
-    const tf = L.pattern === 'stripes' || L.pattern === 'dots' || L.pattern === 'checks' ? `url(#${g('pat')})` : `url(#${g('top')})`;
+    const tf = FILL_PATTERNS.has(L.pattern) ? `url(#${g('pat')})` : `url(#${g('top')})`;
+    const spot = light ? mix(top, -0.5) : mix(top, 0.45);
     const pat = {
       stripes: `<pattern id="${g('pat')}" patternUnits="userSpaceOnUse" width="8" height="6"><rect width="8" height="6" fill="${top}"/><rect y="3.4" width="8" height="2.6" fill="${ink}"/></pattern>`,
       dots: `<pattern id="${g('pat')}" patternUnits="userSpaceOnUse" width="7" height="7"><rect width="7" height="7" fill="${top}"/><circle cx="1.8" cy="1.8" r="1.2" fill="${ink}"/><circle cx="5.3" cy="5.3" r="1.2" fill="${ink}"/></pattern>`,
       checks: `<pattern id="${g('pat')}" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="${top}"/><rect width="8" height="4" fill="${ink}" opacity=".7"/><rect width="4" height="8" fill="${ink}" opacity=".7"/></pattern>`,
+      zigzag: `<pattern id="${g('pat')}" patternUnits="userSpaceOnUse" width="8" height="6"><rect width="8" height="6" fill="${top}"/><path d="M0 4.2 L2 1.8 L4 4.2 L6 1.8 L8 4.2" stroke="${ink}" stroke-width="1.4" fill="none"/></pattern>`,
+      leopard: `<pattern id="${g('pat')}" patternUnits="userSpaceOnUse" width="10" height="9"><rect width="10" height="9" fill="${top}"/><g fill="${mix(top, light ? -0.12 : 0.12)}" stroke="${spot}" stroke-width=".9" stroke-dasharray="2.2 1.2"><ellipse cx="2.6" cy="2.4" rx="1.8" ry="1.4"/><ellipse cx="7.6" cy="6.8" rx="1.9" ry="1.4"/></g></pattern>`,
     }[L.pattern] || '';
+    const acd = mix(ac, -0.25);
     const mc = ac.toLowerCase() === top.toLowerCase() ? (light ? '#3b2f2a' : '#ffffff') : ac;
     const motif = {
       heart: `<path d="M38.5 67.5 c-6 -4 -7.2 -7 -5.2 -9.6 c1.6 -2 4.2 -1.2 5.2 .7 c1 -1.9 3.6 -2.7 5.2 -.7 c2 2.6 .8 5.6 -5.2 9.6 Z" fill="${mc}"/>`,
       star: `<path d="M38.5 55.5 l1.9 4.2 4.5 .4 -3.4 3 1 4.5 -4 -2.4 -4 2.4 1 -4.5 -3.4 -3 4.5 -.4 Z" fill="${mc}"/>`,
       flower: `<g fill="${mc}">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r1(38.5 + 3.2 * Math.cos((a - 90) * Math.PI / 180))}" cy="${r1(62 + 3.2 * Math.sin((a - 90) * Math.PI / 180))}" r="2.5"/>`).join('')}</g><circle cx="38.5" cy="62" r="1.8" fill="#ffd166" stroke="${OL}" stroke-width=".6"/>`,
       cat: `<g fill="${mc}"><path d="M33.5 59 l1 -5 l3 3 Z M43.5 59 l-1 -5 l-3 3 Z"/><ellipse cx="38.5" cy="61.5" rx="5.4" ry="4.6"/></g><g fill="${light ? '#fff' : '#3b2f2a'}"><circle cx="36.5" cy="61" r=".8"/><circle cx="40.5" cy="61" r=".8"/></g>`,
+      paw: `<g fill="${mc}"><ellipse cx="38.5" cy="64.4" rx="3.6" ry="3"/><circle cx="34.2" cy="60.2" r="1.5"/><circle cx="36.9" cy="57.8" r="1.5"/><circle cx="40.1" cy="57.8" r="1.5"/><circle cx="42.8" cy="60.2" r="1.5"/></g>`,
+      fish: `<path d="M32 62 C34.2 57.4 39.8 57.4 42.2 62 C39.8 66.6 34.2 66.6 32 62 Z M41.6 62 L46 58.4 V65.6 Z" fill="${mc}"/><circle cx="35.4" cy="61.2" r=".85" fill="${isLight(mc) ? '#3b2f2a' : '#fff'}"/>`,
+      rainbow: `<g fill="none" stroke-width="1.9"><path d="M31 66 a7.5 7.5 0 0 1 15 0" stroke="#e0453a"/><path d="M32.9 66 a5.6 5.6 0 0 1 11.2 0" stroke="#f6d55c"/><path d="M34.8 66 a3.7 3.7 0 0 1 7.4 0" stroke="#4f8fd6"/></g><g fill="#fff" stroke="${OL}" stroke-width=".5"><circle cx="31.2" cy="66.4" r="1.9"/><circle cx="33.4" cy="66.9" r="1.4"/><circle cx="45.8" cy="66.4" r="1.9"/><circle cx="43.6" cy="66.9" r="1.4"/></g>`,
+      moon: `<path d="M40 55.4 a6.6 6.6 0 1 0 6 9.4 a5.2 5.2 0 0 1 -6 -9.4 Z" fill="${mc}"/><path d="${starPath(44.6, 57.8, 2, 0.9)}" fill="${mc}"/>`,
     }[L.pattern] || '';
     const line = (x1, y1, x2, y2, c, w) => `<path d="M${r1(x1)} ${r1(y1)} L${r1(x2)} ${r1(y2)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
     const arm = (x1, y1, x2, y2) => {
       const f = SLEEVE[ts];
       const hx = x2 + (x2 - x1) * 0.12, hy = y2 + (y2 - y1) * 0.12;
       const sx = x1 + (x2 - x1) * f, sy = y1 + (y2 - y1) * f;
-      const puff = ts === 'puff' || ts === 'dress';
+      const puff = PUFFS.has(ts);
       return `<g>${line(x1, y1, x2, y2, OL, 7.6)}${line(x1, y1, x2, y2, skin, 6.2)}
         ${f ? line(x1, y1, sx, sy, OL, 9.6) + line(x1, y1, sx, sy, tf, 8.2) : ''}
-        ${f === 1 && (ts === 'hoodie' || ts === 'turtleneck') ? line(x1 + (x2 - x1) * 0.9, y1 + (y2 - y1) * 0.9, x2, y2, mix(top, -0.15), 8.2) : ''}
+        ${f === 1 && CUFFS.has(ts) ? line(x1 + (x2 - x1) * 0.9, y1 + (y2 - y1) * 0.9, x2, y2, mix(top, -0.15), 8.2) : ''}
         ${puff ? `<circle cx="${r1(x1 + (x2 - x1) * 0.13)}" cy="${r1(y1 + (y2 - y1) * 0.13)}" r="6" fill="${tf}" ${ol}/>` : ''}
         ${ts === 'tank' ? `<circle cx="${x1}" cy="${y1}" r="3.6" fill="${skin}"/>` : ''}
         <circle cx="${r1(hx)}" cy="${r1(hy)}" r="4" ${sk}/></g>`;
@@ -855,6 +980,12 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
         case 'boots': return `<rect x="${cx - 4.8}" y="123" width="9.6" height="16" rx="2" fill="${sc}" ${so}/><path d="M${cx - 5.6} 142 v-4 h11 q2 0 2 2.2 v1.8 Z" fill="${sc}" ${so}/><rect x="${cx - 5.9}" y="141" width="13.4" height="1.9" rx=".9" fill="${dark}"/><path d="M${cx - 4.8} 126 h9.6" stroke="${dark}" stroke-width="1.4"/>`;
         case 'wellies': return `<rect x="${cx - 5.2}" y="113" width="10.4" height="26" rx="3" fill="${sc}" ${so}/><path d="M${cx - 5.8} 142 v-4 h11.2 q2 0 2 2.2 v1.8 Z" fill="${sc}" ${so}/><rect x="${cx - 6}" y="141" width="13.6" height="2" rx="1" fill="${dark}"/><path d="M${cx - 2.6} 116 v18" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>`;
         case 'sandals': return `<path d="M${cx - 5.5} 141.4 v-2.4 q0 -2.6 2.6 -2.6 h5.8 q3 0 3 3 v2 Z" ${sk}/><rect x="${cx - 6}" y="141" width="13" height="2" rx="1" fill="${sc}" ${so}/><path d="M${cx - 4.6} 138.4 h9.2 M${cx - 3.4} 135.2 h6.8" stroke="${sc}" stroke-width="1.7" stroke-linecap="round"/>`;
+        case 'maryjanes': return `<rect x="${cx - 3.6}" y="130.5" width="7.2" height="7" rx="2" fill="#fbfaf6" ${so}/><path d="M${cx - 6} 142 v-2.6 q0 -3.4 3.4 -3.4 h6.2 q3.4 0 3.4 3.4 v2.6 Z" fill="${sc}" ${so}/><path d="M${cx - 3.8} 136.8 Q${cx} 132.6 ${cx + 3.8} 136.8" stroke="${sc}" stroke-width="1.5" fill="none"/><circle cx="${cx + 3.3}" cy="136" r=".9" fill="#e9d27a"/>`;
+        case 'ballet': return `<path d="M${cx - 3} 136.4 L${cx + 2.6} 128.4 M${cx + 3} 136.4 L${cx - 2.6} 128.4" stroke="${mix(sc, 0.25)}" stroke-width="1.1" stroke-linecap="round"/><path d="M${cx - 5.6} 142 v-2.2 q0 -3.2 3.2 -3.2 h5.4 q3.4 0 3.4 3.2 v2.2 Z" fill="${sc}" ${so}/><path d="M${cx - 2} 137.4 q2 1.2 4 0" stroke="${dark}" stroke-width=".8" fill="none"/>`;
+        case 'hightops': return `<path d="M${cx - 5} 140 V128.5 q0 -2 2 -2 h5.4 q2 0 2 2 V134 q5.2 .4 5.2 4.6 V140 Z" fill="${sc}" ${so}/><rect x="${cx - 6}" y="139.5" width="14.5" height="3" rx="1.5" fill="#fbfaf6" ${so}/><path d="M${cx - 0.4} 129.6 l2.6 1 M${cx - 0.4} 132 l2.6 1 M${cx - 0.4} 134.4 l2.6 1" stroke="${isLight(sc) ? '#9a8a7a' : '#fff'}" stroke-width="1"/><circle cx="${cx - 3}" cy="131.6" r="1.5" fill="#fbfaf6" stroke="${dark}" stroke-width=".5"/>`;
+        case 'flipflops': return `<path d="M${cx - 5.5} 141 v-2.4 q0 -2.6 2.6 -2.6 h5.8 q3 0 3 3 v2 Z" ${sk}/><rect x="${cx - 6}" y="140.8" width="13" height="1.8" rx=".9" fill="${sc}" ${so}/><path d="M${cx - 3.6} 138.4 L${cx + 1.2} 136.6 L${cx + 4.4} 138.8" stroke="${sc}" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+        case 'skates': return `<path d="M${cx - 5} 139 V127 q0 -2 2 -2 h5.4 q2 0 2 2 V132.6 q5.2 .4 5.2 4.6 V139 Z" fill="${sc}" ${so}/><rect x="${cx - 6}" y="138.6" width="14" height="2" rx="1" fill="#c0c6cc" ${so}/><circle cx="${cx - 3}" cy="142.6" r="2.1" fill="${ac}" stroke="${dark}" stroke-width=".8"/><circle cx="${cx + 4.4}" cy="142.6" r="2.1" fill="${ac}" stroke="${dark}" stroke-width=".8"/><path d="M${cx - 0.6} 128.4 l2.6 1 M${cx - 0.6} 130.8 l2.6 1" stroke="${isLight(sc) ? '#9a8a7a' : '#fff'}" stroke-width="1"/><path d="M${cx + 7.4} 138 l1.4 1" stroke="#e0453a" stroke-width="1.8" stroke-linecap="round"/>`;
+        case 'barefoot': return `<path d="M${cx - 5.5} 142 v-2.6 q0 -3 3 -3 h5.4 q3.6 0 3.6 3 v2.6 Z" ${sk}/><path d="M${cx + 3.4} 139.8 v1.4 M${cx + 5} 139.9 v1.3 M${cx + 6.4} 140.3 v.9" stroke="rgba(90,50,30,.35)" stroke-width=".6" stroke-linecap="round"/>`;
         case 'slippers': return `<path d="M${cx - 4.4} 135.5 l.8 -3.4 l2.6 2.6 Z M${cx + 2.4} 135.3 l1.4 -3.2 l1.8 3 Z" fill="${sc}" ${so}/><path d="M${cx - 7} 142.4 v-3 q0 -5 5 -5 h4.5 q5 0 5 5 v3 Z" fill="${sc}" ${so}/><circle cx="${cx - 1.6}" cy="138.2" r=".7" fill="${dark}"/><circle cx="${cx + 2.4}" cy="138.2" r=".7" fill="${dark}"/><circle cx="${cx + 0.4}" cy="139.6" r=".6" fill="#f08a9a"/>`;
         default: return `<path d="M${cx - 6} 142 v-2.6 q0 -3.4 3.4 -3.4 h6.2 q3.4 0 3.4 3.4 v2.6 Z" fill="${sc}" ${so}/><path d="M${cx - 2.6} 137.2 h5.2" stroke="${dark}" stroke-width="1.2" stroke-linecap="round"/>`;
       }
@@ -868,13 +999,24 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       overalls: [`<path d="M28 84 h10 l-1 54 h-8 Z" fill="${bc}" ${ol}/>`, `<path d="M39 84 h10 l-1 54 h-8 Z" fill="${bcd}" ${ol}/>`],
       flares: [`<path d="M28.5 84 h9.5 l1.5 54 h-13.5 Z" fill="${bc}" ${ol}/>`, `<path d="M39 84 h9.5 l2.5 54 h-13.5 Z" fill="${bcd}" ${ol}/>`],
       leggings: [`<rect x="29.5" y="84" width="8" height="55" rx="3.5" fill="${bc}" ${ol}/>`, `<rect x="39.5" y="84" width="8" height="55" rx="3.5" fill="${bcd}" ${ol}/>`],
+      cargo: [`<path d="M28 84 h10 l-1 54 h-8 Z" fill="${bc}" ${ol}/><rect x="28.6" y="102" width="5" height="8" rx="1" fill="${bcd}" ${ol}/><path d="M28.6 104.6 h5" stroke="rgba(0,0,0,.15)" stroke-width=".8"/>`, `<path d="M39 84 h10 l-1 54 h-8 Z" fill="${bcd}" ${ol}/><rect x="43.6" y="102" width="5" height="8" rx="1" fill="${mix(bc, -0.2)}" ${ol}/><path d="M43.6 104.6 h5" stroke="rgba(0,0,0,.15)" stroke-width=".8"/>`],
+      joggers: [`<path d="M28 84 h10 l-1.6 49 h-6.8 Z" fill="${bc}" ${ol}/><rect x="29.4" y="131.6" width="7.4" height="4.6" rx="1.6" fill="${mix(bc, -0.2)}" ${ol}/><path d="M28.8 86 l1.6 45" stroke="#fbf8f2" stroke-width="1.3" opacity=".85"/>`, `<path d="M39 84 h10 l-1.6 49 h-6.8 Z" fill="${bcd}" ${ol}/><rect x="40.2" y="131.6" width="7.4" height="4.6" rx="1.6" fill="${mix(bc, -0.28)}" ${ol}/><path d="M48.2 86 l-1.6 45" stroke="#fbf8f2" stroke-width="1.3" opacity=".85"/>`],
+      culottes: [`${skinLeg(30, 118)}<path d="M28 84 h10 l1.2 38 h-13.6 Z" fill="${bc}" ${ol}/>`, `${skinLeg(40, 118)}<path d="M39 84 h10 l2.4 38 h-13.6 Z" fill="${bcd}" ${ol}/>`],
+      tights: [`<rect x="30" y="94" width="7" height="45" rx="3" fill="url(#${g('tights')})" ${ol}/>`, `<rect x="40" y="94" width="7" height="45" rx="3" fill="url(#${g('tights')})" ${ol}/>`],
     }[bottom];
-    const legTop = { skirt: 96, maxi: 122, tutu: 94, shorts: 96, dress: 104 }[bottom] || 96;
+    const legTop = { skirt: 96, pleated: 96, tartan: 96, maxi: 122, tutu: 94, shorts: 96, dress: 104, gown: 130 }[bottom] || 96;
     const [lg1, lg2] = pants || [skinLeg(30, legTop), skinLeg(40, legTop)];
     const legs = `<g class="legs"><g class="leg">${lg1}${foot(33.2)}</g><g class="leg">${lg2}${foot(43.8)}</g></g>`;
     const scallop = (xl, xr, y, n, d) => { let p = ''; const w = (xr - xl) / n; for (let i = 0; i < n; i++) { const x0 = xr - i * w; p += ` Q${r1(x0 - w / 2)} ${y + d} ${r1(x0 - w)} ${y}`; } return p; };
+    const skirt = `<path d="M25 82 H52 L59 108 Q38.5 113 18 108 Z" fill="${bc}" ${ol}/><path d="M30 86 l-4 20 M38.5 86 v22 M47 86 l4 20" stroke="rgba(0,0,0,.12)" stroke-width="1.5"/>`;
+    const tc = ac === '#ffffff' || ac.toLowerCase() === bc.toLowerCase() ? mix(bc, -0.3) : ac;
+    const legPats = bottom === 'tights' ? `<pattern id="${g('tights')}" patternUnits="userSpaceOnUse" width="7" height="6"><rect width="7" height="6" fill="#fbf8f2"/><rect y="3" width="7" height="3" fill="${tc}"/></pattern>`
+      : bottom === 'tartan' ? `<pattern id="${g('tartan')}" patternUnits="userSpaceOnUse" width="10" height="10"><rect width="10" height="10" fill="${bc}"/><rect x="3" width="4" height="10" fill="${mix(bc, -0.28)}" opacity=".7"/><rect y="3" width="10" height="4" fill="${mix(bc, -0.28)}" opacity=".7"/><path d="M0 5 H10 M5 0 V10" stroke="${isLight(bc) ? '#c0504d' : '#f6d55c'}" stroke-width=".7"/></pattern>` : '';
     const garment = {
-      skirt: `<path d="M25 82 H52 L59 108 Q38.5 113 18 108 Z" fill="${bc}" ${ol}/><path d="M30 86 l-4 20 M38.5 86 v22 M47 86 l4 20" stroke="rgba(0,0,0,.12)" stroke-width="1.5"/>`,
+      skirt,
+      tights: skirt,
+      pleated: `<path d="M25 82 H52 L57.5 105 H19.5 Z" fill="${bc}" ${ol}/><path d="M29.5 85 l-3.6 20 M34 85 l-1.8 20 M38.5 85 v20 M43 85 l1.8 20 M47.5 85 l3.6 20" stroke="rgba(0,0,0,.14)" stroke-width="1.3"/><rect x="25" y="82" width="27" height="3.2" fill="${bcd}" ${ol}/>`,
+      tartan: `<path d="M25 82 H52 L59 108 Q38.5 113 18 108 Z" fill="url(#${g('tartan')})" ${ol}/><path d="M48.6 92.6 v9" stroke="#c9c9c9" stroke-width="1.2" stroke-linecap="round"/><circle cx="48.6" cy="91.6" r="1.1" fill="none" stroke="#c9c9c9" stroke-width=".8"/>`,
       maxi: `<path d="M25 82 H52 L61 133 Q38.5 138 16 133 Z" fill="${bc}" ${ol}/><path d="M31 86 l-5 44 M38.5 86 v47 M46 86 l5 44" stroke="rgba(0,0,0,.12)" stroke-width="1.5"/><path d="M17 130 Q38.5 135 60 130" stroke="${mix(bc, 0.3)}" stroke-width="1.6" fill="none"/>`,
       tutu: `<path d="M24 82 H53 L64 98${scallop(13, 64, 98, 6, 4)} Z" fill="${mix(bc, 0.35)}" ${ol}/><path d="M25 82 H52 L60 93${scallop(17, 60, 93, 5, 3.5)} Z" fill="${bc}" ${ol}/>`,
       shorts: `<path d="M26 82 h25 l1.5 20 h-12 l-2 -8 l-2 8 h-12 Z" fill="${bc}" ${ol}/>`,
@@ -892,10 +1034,20 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       turtleneck: `<rect x="32.5" y="37.5" width="12" height="9" rx="3" fill="${mix(top, -0.08)}" ${ol}/><path d="M35 38.5 v7 M38.5 38.5 v7 M42 38.5 v7" stroke="rgba(0,0,0,.12)" stroke-width="1"/>`,
       jacket: `<path d="M34.5 44.5 L38.5 86 L42.5 44.5 Z" fill="#fbf8f2"/><path d="M33.5 44.5 l5 12 l-7 -2.5 Z M43.5 44.5 l-5 12 l7 -2.5 Z" fill="${mix(top, -0.18)}"/><path d="M38.5 56 V86" stroke="${mix(top, -0.25)}" stroke-width="1"/><circle cx="36" cy="66" r="1.1" fill="${mix(top, -0.3)}"/><circle cx="36" cy="75" r="1.1" fill="${mix(top, -0.3)}"/>`,
       dress: `<path d="M33 44.6 q5.5 4.2 11 0" stroke="${mix(top, -0.2)}" stroke-width="1.6" fill="none"/><path d="M24.5 76 h28" stroke="${mix(top, -0.15)}" stroke-width="2.4"/>`,
+      shirt: `<path d="M38.5 50.5 V86" stroke="${mix(top, -0.22)}" stroke-width="1"/>${[58, 66, 74, 82].map((y) => `<circle cx="38.5" cy="${y}" r="1" fill="${mix(top, -0.3)}"/>`).join('')}<path d="M32.6 43.6 L38.5 50.5 L31 51.5 Z M44.4 43.6 L38.5 50.5 L46 51.5 Z" fill="${light ? mix(top, -0.06) : mix(top, 0.4)}" ${ol}/>`,
+      sailor: `<path d="M27 44.6 H33 L38.5 56 L44 44.6 H50 C51 50 50 53 48 54.5 L38.5 61 L29 54.5 C27 53 26 50 27 44.6 Z" fill="${light ? '#3a4f8f' : '#fbf8f2'}" ${ol}/><path d="M29.4 47 H32 L38.5 59 L45 47 H47.6" stroke="${light ? '#fbf8f2' : '#3a4f8f'}" stroke-width="1.1" fill="none"/><path d="M36 57.4 l2.5 3.6 l2.5 -3.6 Z M37.6 60.4 l-2 5 M39.4 60.4 l2 5" fill="${ac}" stroke="${ac}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>`,
+      sweater: `<path d="M26 52 l3 3 l3 -3 l3 3 l3 -3 l3 3 l3 -3 l3 3 l3 -3 M26 73 l3 3 l3 -3 l3 3 l3 -3 l3 3 l3 -3 l3 3 l3 -3" stroke="${mix(top, light ? -0.14 : 0.22)}" stroke-width="1.1" fill="none"/><path d="M31.6 44.4 q6.9 5.4 13.8 0" stroke="${mix(top, -0.18)}" stroke-width="3" fill="none"/><path d="M24.6 80.4 h27.8 M24.4 83 h28.2" stroke="${mix(top, -0.14)}" stroke-width="1.2"/>`,
+      cardigan: `<path d="M33 44.5 Q38.5 49 44 44.5 L41.6 86 H35.4 Z" fill="${light ? mix(top, -0.35) : '#fbf8f2'}"/><path d="M33 44.5 L35.4 86 M44 44.5 L41.6 86" stroke="${mix(top, -0.25)}" stroke-width="1.2"/>${[56, 65, 74].map((y) => `<circle cx="${r1(32 + (y - 44.5) * 0.058)}" cy="${y}" r="1.1" fill="${mix(top, -0.35)}"/>`).join('')}<path d="M26.6 72 h5.6 v4.6 h-5.6 Z M44.8 72 h5.6 v4.6 h-5.6 Z" fill="${mix(top, -0.1)}" ${ol}/>`,
+      raincoat: `<path d="M38.5 50 V104" stroke="${mix(top, -0.25)}" stroke-width="1.1"/>${[60, 70, 90].map((y) => `<rect x="34.4" y="${y}" width="2.8" height="1.3" rx=".6" fill="${mix(top, -0.4)}"/><rect x="39.8" y="${y}" width="2.8" height="1.3" rx=".6" fill="${mix(top, -0.4)}"/>`).join('')}<rect x="24.4" y="78" width="28.2" height="3.6" rx="1.2" fill="${mix(top, -0.15)}"/><path d="M31 43.6 L38.5 50 L36 54 L29.6 47 Z M46 43.6 L38.5 50 L41 54 L47.4 47 Z" fill="${mix(top, -0.1)}" ${ol}/>`,
+      gown: `<path d="M31 45.4 q3.75 3.6 7.5 0 q3.75 3.6 7.5 0" stroke="${mix(top, -0.2)}" stroke-width="1.6" fill="none"/><rect x="24.4" y="72.6" width="28.2" height="4.6" rx="1.6" fill="${ac}" stroke="${acd}" stroke-width=".7"/><g transform="translate(46 75)"><path d="M0 0 L-4.4 -3 L-4.4 3 Z M0 0 L4.4 -3 L4.4 3 Z" fill="${ac}" stroke="${acd}" stroke-width=".7" stroke-linejoin="round"/><circle r="1.5" fill="${ac}" stroke="${acd}" stroke-width=".7"/></g>`,
     }[ts] || '';
-    const dressSkirt = dress ? `<path d="M25 76 H52 L62 112${scallop(15, 62, 112, 4, 3)} Z" fill="${tf}" ${ol}/><path d="M31 80 l-5 28 M38.5 80 v31 M46 80 l5 28" stroke="rgba(0,0,0,.1)" stroke-width="1.4"/>` : '';
-    const showMotif = motif && ts !== 'jacket' && bottom !== 'overalls';
-    const bib = bottom === 'overalls'
+    const dressSkirt = {
+      dress: `<path d="M25 76 H52 L62 112${scallop(15, 62, 112, 4, 3)} Z" fill="${tf}" ${ol}/><path d="M31 80 l-5 28 M38.5 80 v31 M46 80 l5 28" stroke="rgba(0,0,0,.1)" stroke-width="1.4"/>`,
+      gown: `<path d="M25 76 H52 L66 136${scallop(11, 66, 136, 6, 3.4)} Z" fill="${tf}" ${ol}/><path d="M31 80 l-9 52 M38.5 80 v58 M46 80 l9 52" stroke="rgba(0,0,0,.1)" stroke-width="1.4"/><path d="M13 131 Q38.5 137 64 131" stroke="${mix(top, 0.35)}" stroke-width="1.8" fill="none"/>`,
+      raincoat: `<path d="M24.5 76 H52.5 L56 105 Q38.5 107 21 105 Z" fill="${tf}" ${ol}/><path d="M27 92 h6 M44 92 h6" stroke="${mix(top, -0.25)}" stroke-width="1.2" stroke-linecap="round"/>`,
+    }[ts] || '';
+    const showMotif = motif && !NO_MOTIF.has(ts) && bottom !== 'overalls';
+    const bib = bottom === 'overalls' && ts !== 'raincoat'
       ? `<path d="M30 61 h17 v25 h-17 Z" fill="${bc}" ${ol}/><path d="M31 62 L28.5 45.5 M46 62 L48.5 45.5" stroke="${bc}" stroke-width="3" stroke-linecap="round"/><circle cx="31.6" cy="63.6" r="1.2" fill="#e9d27a"/><circle cx="45.4" cy="63.6" r="1.2" fill="#e9d27a"/><rect x="34" y="68" width="9" height="7" rx="1.5" fill="${bcd}"/>`
       : '';
     const hood = ts === 'hoodie' ? `<path d="M23.5 42 C21 26 56 26 53.5 42 L50 50 H27 Z" fill="${tf}" ${ol}/>` : '';
@@ -903,26 +1055,47 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
     // head and face
     const hair = HAIR[L.hair] || HAIR.pony;
     const hideTop = HAT_HIDES_TOP.has(L.hat);
-    const eyes = `<circle cx="33" cy="28" r="1.9" fill="#2a1d17"/><circle cx="44" cy="28" r="1.9" fill="#2a1d17"/><circle cx="33.6" cy="27.3" r=".55" fill="#fff"/><circle cx="44.6" cy="27.3" r=".55" fill="#fff"/>`;
-    const brows = `<path d="M30.6 24 q2.4 -1.3 4.8 0 M41.6 24 q2.4 -1.3 4.8 0" stroke="${mix(hc, -0.2)}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
     const face = L.face;
+    const eye = (cx) => `<circle cx="${cx}" cy="28" r="1.9" fill="#2a1d17"/><circle cx="${cx + 0.6}" cy="27.3" r=".55" fill="#fff"/>`;
+    const lid = (cx, d) => `<path d="M${cx - 2.2} 28 q2.2 ${d} 4.4 0" stroke="#2a1d17" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+    const eyes = {
+      sleepy: lid(33, 1.8) + lid(44, 1.8),
+      wink: eye(33) + lid(44, -2),
+      surprised: '<circle cx="33" cy="28" r="2.4" fill="#2a1d17"/><circle cx="44" cy="28" r="2.4" fill="#2a1d17"/><circle cx="33.8" cy="27.2" r=".75" fill="#fff"/><circle cx="44.8" cy="27.2" r=".75" fill="#fff"/>',
+    }[face] || eye(33) + eye(44);
+    const brow = { surprised: 'M30.6 22.4 q2.4 -1.8 4.8 0 M41.6 22.4 q2.4 -1.8 4.8 0', smirk: 'M30.6 24 q2.4 -1.3 4.8 0 M41.6 23 q2.4 -1.9 4.8 -.4', sleepy: 'M30.6 24.4 q2.4 -.8 4.8 0 M41.6 24.4 q2.4 -.8 4.8 0' }[face] || 'M30.6 24 q2.4 -1.3 4.8 0 M41.6 24 q2.4 -1.3 4.8 0';
+    const brows = `<path d="${brow}" stroke="${mix(hc, -0.2)}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
     const blush = face === 'rosy'
       ? '<circle cx="30" cy="33" r="3.4" fill="#f07a7a" opacity=".6"/><circle cx="47" cy="33" r="3.4" fill="#f07a7a" opacity=".6"/>'
       : '<circle cx="30" cy="33" r="2.6" fill="#f08a8a" opacity=".45"/><circle cx="47" cy="33" r="2.6" fill="#f08a8a" opacity=".45"/>';
-    const mouth = face === 'grin'
-      ? '<path d="M34 33.4 q4.5 5.6 9 0 Z" fill="#8a3b33"/><path d="M36 35.6 q2.5 1.6 5 0 q-2.5 -1.4 -5 0 Z" fill="#f08a8a"/>'
-      : '<path d="M35 34 q3.5 3 7 0" stroke="#8a4b3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+    const smile = '<path d="M35 34 q3.5 3 7 0" stroke="#8a4b3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+    const mouth = {
+      grin: '<path d="M34 33.4 q4.5 5.6 9 0 Z" fill="#8a3b33"/><path d="M36 35.6 q2.5 1.6 5 0 q-2.5 -1.4 -5 0 Z" fill="#f08a8a"/>',
+      tongue: `${smile}<path d="M37 35.5 q1.5 3.8 3 0 Z" fill="#f07a8a" stroke="#8a4b3a" stroke-width=".6"/>`,
+      smirk: '<path d="M35.4 35.2 q3.6 1.6 7 -1.8" stroke="#8a4b3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+      surprised: '<ellipse cx="38.5" cy="35.3" rx="1.8" ry="2.3" fill="#8a3b33"/>',
+      sleepy: '<path d="M36.4 34.6 q2.1 1.6 4.2 0" stroke="#8a4b3a" stroke-width="1.4" fill="none" stroke-linecap="round"/>',
+      whiskers: '<path d="M36 33.8 q1.25 1.6 2.5 0 q1.25 1.6 2.5 0" stroke="#8a4b3a" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
+    }[face] || smile;
     const extra = {
       freckles: '<g fill="#b9774f" opacity=".75"><circle cx="29.4" cy="31.4" r=".55"/><circle cx="31" cy="33" r=".55"/><circle cx="32.4" cy="31.5" r=".55"/><circle cx="46.6" cy="31.4" r=".55"/><circle cx="45" cy="33" r=".55"/><circle cx="43.6" cy="31.5" r=".55"/></g>',
       lashes: '<path d="M31.3 27.2 l-1.9 -1 M31.7 26.2 l-1.1 -1.6 M45.7 27.2 l1.9 -1 M45.3 26.2 l1.1 -1.6" stroke="#2a1d17" stroke-width=".9" stroke-linecap="round"/>',
+      whiskers: '<path d="M30.2 32 l-5 -1.2 M30.2 33.5 h-5.4 M30.2 35 l-5 1.2 M46.8 32 l5 -1.2 M46.8 33.5 h5.4 M46.8 35 l5 1.2" stroke="#3b2f2a" stroke-width=".7" stroke-linecap="round" opacity=".75"/><path d="M37.1 30.9 h2.8 l-1.4 1.7 Z" fill="#f08a9a"/>',
     }[face] || '';
+    const lens = (fn) => fn(33, -1) + fn(44, 1);
+    const fr = mix(ac, -0.3);
     const glasses = {
       round: '<g fill="rgba(255,255,255,.25)" stroke="#3b2f2a" stroke-width="1.3"><circle cx="33" cy="28" r="4.3"/><circle cx="44" cy="28" r="4.3"/></g><path d="M37.3 27.6 h2.4 M28.7 27 l-4 -1 M48.3 27 l4 -1" stroke="#3b2f2a" stroke-width="1.2"/>',
       square: '<g fill="rgba(255,255,255,.25)" stroke="#2f3a4a" stroke-width="1.3"><rect x="28.4" y="24.6" width="9.2" height="7" rx="1.6"/><rect x="39.4" y="24.6" width="9.2" height="7" rx="1.6"/></g><path d="M37.6 27.4 h1.8 M28.4 27 l-4 -1 M48.6 27 l4 -1" stroke="#2f3a4a" stroke-width="1.2"/>',
       sunglasses: '<g fill="#2b2b38" stroke="#1d1d26" stroke-width="1"><path d="M28 25 h10 v3 q0 4.5 -5 4.5 q-5 0 -5 -4.5 Z"/><path d="M39 25 h10 v3 q0 4.5 -5 4.5 q-5 0 -5 -4.5 Z"/></g><path d="M38 26 h1 M28 26 l-4 -1 M49 26 l4 -1" stroke="#1d1d26" stroke-width="1.3"/><path d="M30 27 l2.4 -1.2 M41 27 l2.4 -1.2" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/>',
       hearts: `<g fill="${ac === '#ffffff' ? '#f28bb6' : ac}" stroke="rgba(40,25,15,.45)" stroke-width=".9"><path d="M33 32.5 c-4.5 -3 -6 -5.4 -4.4 -7.4 c1.3 -1.6 3.4 -1 4.4 .5 c1 -1.5 3.1 -2.1 4.4 -.5 c1.6 2 .1 4.4 -4.4 7.4 Z"/><path d="M44 32.5 c-4.5 -3 -6 -5.4 -4.4 -7.4 c1.3 -1.6 3.4 -1 4.4 .5 c1 -1.5 3.1 -2.1 4.4 -.5 c1.6 2 .1 4.4 -4.4 7.4 Z"/></g><path d="M37.4 26.4 h2.2 M28.6 26.4 l-4 -1 M48.4 26.4 l4 -1" stroke="#3b2f2a" stroke-width="1.1"/>`,
+      cateye: `<g fill="rgba(255,255,255,.25)" stroke="${fr}" stroke-width="1.5" stroke-linejoin="round">${lens((cx, d) => `<path d="M${cx - 4.6} 25 H${cx + 4.6} Q${cx + 4.8} 31.4 ${cx} 31.4 Q${cx - 4.8} 31.4 ${cx - 4.6} 25 Z"/><path d="M${cx + d * 4.6} 25 l${d * 2.6} -2.4 l${-d * 0.4} 3.8 Z" fill="${fr}"/>`)}</g><path d="M37.6 26.2 h1.8 M28.4 26.6 l-4 -1 M48.6 26.6 l4 -1" stroke="${fr}" stroke-width="1.2"/>`,
+      aviators: `<g fill="rgba(110,85,55,.78)" stroke="#c9a24a" stroke-width="1.1">${lens((cx, d) => `<path d="M${cx - 4.8} 25 H${cx + 4.8} Q${cx + 5 + d * 0.6} 32.6 ${cx + d * 0.8} 32.6 Q${cx - 5 + d * 0.6} 32.6 ${cx - 4.8} 25 Z"/>`)}</g><path d="M37.8 25.4 h1.4 M37.4 27.2 q1.1 -.9 2.2 0 M28.2 25.6 l-4 -1 M48.8 25.6 l4 -1" stroke="#c9a24a" stroke-width="1" fill="none"/><path d="M30 27 l2.4 -1.2 M41 27 l2.4 -1.2" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/>`,
+      stars: `<g fill="${ac === '#ffffff' ? '#f6c94a' : ac}" stroke="rgba(40,25,15,.45)" stroke-width=".9" stroke-linejoin="round">${lens((cx) => `<path d="${starPath(cx, 28.4, 5.6, 2.8)}"/>`)}</g><path d="M37.8 27.2 h1.4 M28.2 26.8 l-4 -1 M48.8 26.8 l4 -1" stroke="#3b2f2a" stroke-width="1.1"/>`,
+      goggles: `<path d="M23.4 27.8 H28.6 M48.4 27.8 H52.6" stroke="${ac}" stroke-width="2.4"/><g fill="rgba(160,215,240,.55)" stroke="${mix(ac, -0.15)}" stroke-width="1.9">${lens((cx) => `<ellipse cx="${cx}" cy="28" rx="4.4" ry="3.6"/>`)}</g><path d="M37.4 27.6 h2.2" stroke="${mix(ac, -0.15)}" stroke-width="1.6"/><path d="M30.8 26.6 l1.6 -.9 M41.8 26.6 l1.6 -.9" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`,
+      monocle: '<circle cx="44" cy="28" r="4.6" fill="rgba(255,255,255,.25)" stroke="#c9a24a" stroke-width="1.3"/><path d="M48.2 30 q2.6 6 -1.4 12" stroke="#c9a24a" stroke-width=".8" fill="none" stroke-dasharray="1.4 .8"/>',
+      mask: `<path fill-rule="evenodd" d="M25.2 25.4 Q38.5 20.6 51.8 25.4 Q52.4 31.6 46.6 32.8 Q42 33 38.5 30 Q35 33 30.4 32.8 Q24.6 31.6 25.2 25.4 Z M30.3 28 a2.7 2.3 0 1 0 5.4 0 a2.7 2.3 0 1 0 -5.4 0 Z M41.3 28 a2.7 2.3 0 1 0 5.4 0 a2.7 2.3 0 1 0 -5.4 0 Z" fill="${ac === '#ffffff' ? '#3b3b3b' : ac}" stroke="rgba(40,25,15,.4)" stroke-width=".8"/><path d="M25.4 26.4 l-4 -2.6 M25.4 27.6 l-4 1.6" stroke="${ac === '#ffffff' ? '#3b3b3b' : ac}" stroke-width="1.6" stroke-linecap="round"/>`,
     }[L.glasses] || '';
-    const acd = mix(ac, -0.25);
     const hat = {
       bow: `<g transform="translate(47 13.5) rotate(18)"><path d="M0 0 L-7 -5 L-7 5 Z M0 0 L7 -5 L7 5 Z" fill="${ac}" stroke="${acd}" stroke-width=".9" stroke-linejoin="round"/><circle r="2.2" fill="${ac}" stroke="${acd}" stroke-width=".9"/></g>`,
       headband: `<path d="M24.6 24 C24 9 52 9 51.4 24" stroke="${ac}" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M24.6 24 C24 9 52 9 51.4 24" stroke="${acd}" stroke-width=".8" fill="none" opacity=".5"/>`,
@@ -934,7 +1107,27 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       sunhat: `<ellipse cx="38" cy="19.5" rx="26" ry="4.6" fill="#ecd394" stroke="#c9a65a" stroke-width="1"/><path d="M27 19 C27 5.5 49 5.5 49 19 Z" fill="#ecd394" stroke="#c9a65a" stroke-width="1"/><path d="M27.2 15 H48.8 V18.6 H27.2 Z" fill="${ac}"/><path d="M47 16 l6 5 l-1 -6 Z" fill="${ac}" stroke="${acd}" stroke-width=".6"/>`,
       hardhat: `<path d="M23 21 C23 5 53 5 53 21 Z" fill="#f6c94a" stroke="#c9961e" stroke-width="1"/><path d="M38 6 V20" stroke="#c9961e" stroke-width="2.4"/><rect x="19" y="19" width="38" height="5" rx="2.5" fill="#f2b830" stroke="#c9961e" stroke-width="1"/>`,
       crown: `<path d="M27.5 14.5 L27 4 L32.2 9 L38 2 L43.8 9 L49 4 L48.5 14.5 Z" fill="#f2c94c" stroke="#b8902a" stroke-width="1" stroke-linejoin="round"/><circle cx="38" cy="11" r="1.6" fill="${ac === '#ffd166' ? '#e0453a' : ac}"/><circle cx="31.5" cy="12" r="1.1" fill="#fff"/><circle cx="44.5" cy="12" r="1.1" fill="#fff"/>`,
+      tiara: `<path d="M28 15.6 L29.6 9.6 L33 13 L38 5.8 L43 13 L46.4 9.6 L48 15.6 Q38 12.6 28 15.6 Z" fill="#e3e7ee" stroke="#9aa3ad" stroke-width=".9" stroke-linejoin="round"/><circle cx="38" cy="11" r="1.8" fill="${isLight(ac) && ac !== '#ffd166' ? '#4f8fd6' : ac}" stroke="#9aa3ad" stroke-width=".5"/><circle cx="29.6" cy="9.6" r=".9" fill="#fff"/><circle cx="46.4" cy="9.6" r=".9" fill="#fff"/><circle cx="38" cy="5.8" r=".9" fill="#fff"/>`,
+      flowercrown: `<path d="M24.6 22 C24 9 52 9 51.4 22" stroke="#5aae7a" stroke-width="1.6" fill="none"/>${[[25.2, 19.6], [27.4, 14.4], [31.6, 11], [38, 9.8], [44.4, 11], [48.6, 14.4], [50.8, 19.6]].map(([x, y], i) => `<g fill="${[ac, '#fbfaf6', '#f6b8ca'][i % 3]}" stroke="rgba(60,40,30,.3)" stroke-width=".5">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${r1(x + 1.7 * Math.cos(a * Math.PI / 180))}" cy="${r1(y + 1.7 * Math.sin(a * Math.PI / 180))}" r="1.5"/>`).join('')}</g><circle cx="${x}" cy="${y}" r="1" fill="#f6c94a"/>`).join('')}`,
+      bunny: `<path d="M24.6 22 C24 8 52 8 51.4 22" stroke="${ac}" stroke-width="2.4" fill="none" stroke-linecap="round"/><g fill="${ac}" stroke="${acd}" stroke-width=".9"><ellipse cx="31" cy="7" rx="3.6" ry="7.4" transform="rotate(-14 31 13)"/><ellipse cx="45" cy="7" rx="3.6" ry="7.4" transform="rotate(14 45 13)"/></g><g fill="#f6b6c4"><ellipse cx="31" cy="7.4" rx="1.7" ry="5" transform="rotate(-14 31 13)"/><ellipse cx="45" cy="7.4" rx="1.7" ry="5" transform="rotate(14 45 13)"/></g>`,
+      headphones: `<path d="M23 28 C21.5 5 54.5 5 53 28" stroke="#3b3b3b" stroke-width="2.6" fill="none"/><g fill="#3b3b3b"><rect x="24.6" y="24.6" width="2.6" height="8.8" rx="1.3"/><rect x="48.8" y="24.6" width="2.6" height="8.8" rx="1.3"/></g><g fill="${ac}" stroke="${acd}" stroke-width="1"><rect x="19.4" y="23" width="6.6" height="12" rx="3.3"/><rect x="50" y="23" width="6.6" height="12" rx="3.3"/></g>`,
+      beret: `<g transform="rotate(-10 37 14)"><ellipse cx="37" cy="14" rx="16.5" ry="6.8" fill="${ac}" stroke="${acd}" stroke-width="1"/><path d="M23.4 17.6 Q37 21.4 50.6 17.6" stroke="${acd}" stroke-width="1.6" fill="none"/><path d="M37 7.4 l.6 -3" stroke="${acd}" stroke-width="1.6" stroke-linecap="round"/></g>`,
+      party: `<g transform="rotate(14 40 15)"><path d="M32 15 L40 1.8 L48 15 Z" fill="${ac}" stroke="${acd}" stroke-width="1" stroke-linejoin="round"/><g fill="#fff" opacity=".85"><circle cx="38" cy="10" r="1.1"/><circle cx="42.6" cy="12.4" r="1.1"/><circle cx="40.6" cy="6.6" r=".9"/><circle cx="35.4" cy="13.4" r="1"/></g><circle cx="40" cy="2" r="2.3" fill="${mix(ac, 0.5)}" stroke="${acd}" stroke-width=".7"/></g>`,
+      santa: '<path d="M23.5 20 C23 7 34 2.5 44 4.5 C52 6 58 13 61 23 C58 19.5 55.5 17.5 52.6 16.5 L52.5 20 Z" fill="#d8343a" stroke="#a5242a" stroke-width="1" stroke-linejoin="round"/><rect x="21" y="17" width="34" height="6.4" rx="3.2" fill="#fbfaf6" stroke="rgba(60,40,30,.25)" stroke-width=".8"/><circle cx="61" cy="24" r="3.4" fill="#fbfaf6" stroke="rgba(60,40,30,.25)" stroke-width=".8"/>',
+      witch: `<ellipse cx="38" cy="17.6" rx="23" ry="4" fill="#3b2f4a" stroke="#241b2e" stroke-width="1"/><path d="M28.5 17 C31 11 33 6 37 2 C39.5 -.2 43 .6 45.5 3.4 C42.5 3 41.2 4.6 42 7.4 L48 17 Z" fill="#3b2f4a" stroke="#241b2e" stroke-width="1" stroke-linejoin="round"/><path d="M29.6 14.4 Q38.5 12.4 47 14.4 L47.9 16.6 Q38.5 14.6 28.7 16.6 Z" fill="${ac}"/><rect x="36" y="13" width="4" height="3.4" rx=".6" fill="none" stroke="#f2c94c" stroke-width=".9"/>`,
+      pirate: `<path d="M19 18.5 C22 9 30 4 38 4 C46 4 54 9 57 18.5 C50 15.5 26 15.5 19 18.5 Z" fill="#2b2b38" stroke="#15151c" stroke-width="1"/><path d="M21 17.2 C30 14.6 46 14.6 55 17.2" stroke="${ac}" stroke-width="1.6" fill="none"/><path d="M34.6 10.8 l6.8 3 M41.4 10.8 l-6.8 3" stroke="#fbfaf6" stroke-width="1.1" stroke-linecap="round"/><circle cx="38" cy="8.6" r="2.6" fill="#fbfaf6"/><circle cx="37" cy="8.4" r=".6" fill="#2b2b38"/><circle cx="39" cy="8.4" r=".6" fill="#2b2b38"/>`,
+      unicorn: `<path d="M24.6 22 C24 8 52 8 51.4 22" stroke="${ac}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M34.6 12.6 L38 1 L41.4 12.6 Z" fill="#f6d77a" stroke="#c9a24a" stroke-width=".9" stroke-linejoin="round"/><path d="M35.4 10 l5.4 -1.6 M36.3 6.9 l3.8 -1.2 M37.1 4 l2.2 -.7" stroke="#c9a24a" stroke-width=".8" stroke-linecap="round"/><g fill="#f6b8ca" stroke="rgba(60,40,30,.3)" stroke-width=".5"><circle cx="30" cy="12.6" r="2.2"/><circle cx="46" cy="12.6" r="2.2"/></g><circle cx="30" cy="12.6" r=".9" fill="#f6c94a"/><circle cx="46" cy="12.6" r=".9" fill="#f6c94a"/>`,
     }[L.hat] || '';
+    const pearl = (t) => [r1((1 - t) ** 2 * 31.4 + 2 * (1 - t) * t * 38.5 + t * t * 45.6), r1((1 - t) ** 2 * 44.6 + 2 * (1 - t) * t * 54 + t * t * 44.6)];
+    const neck = {
+      scarf: `<path d="M42.5 45 l1 17 h5.4 l-1.6 -17 Z" fill="${ac}" stroke="${acd}" stroke-width=".9"/><path d="M43.6 54 h5 M43.9 57.6 h5" stroke="${mix(ac, -0.2)}" stroke-width="1.4"/><path d="M44 62 v2.4 M46 62 v2.4 M48 62 v2.4" stroke="${ac}" stroke-width="1" stroke-linecap="round"/><rect x="30" y="39.6" width="17" height="7.4" rx="3.7" fill="${ac}" stroke="${acd}" stroke-width=".9"/><path d="M33.5 40 v6.6 M43.5 40 v6.6" stroke="${mix(ac, -0.2)}" stroke-width="1.4"/>`,
+      bandana: `<path d="M29.6 44 H47.4 L38.5 57 Z" fill="${ac}" stroke="${acd}" stroke-width=".9" stroke-linejoin="round"/><g fill="${isLight(ac) ? mix(ac, -0.4) : '#fbfaf6'}" opacity=".85"><circle cx="34" cy="46.6" r=".8"/><circle cx="38.5" cy="49.6" r=".8"/><circle cx="43" cy="46.6" r=".8"/><circle cx="38.5" cy="53.4" r=".7"/><circle cx="36" cy="51" r=".5"/><circle cx="41" cy="51" r=".5"/></g><rect x="30" y="41.8" width="17" height="3.4" rx="1.7" fill="${mix(ac, -0.1)}" stroke="${acd}" stroke-width=".8"/>`,
+      necklace: `<path d="M31.4 44.4 Q38.5 54.6 45.6 44.4" stroke="#d9b44a" stroke-width=".9" fill="none"/><path d="M38.5 54.8 c-2.8 -1.8 -3.4 -3.4 -2.4 -4.6 c.8 -1 2 -.6 2.4 .3 c.4 -.9 1.6 -1.3 2.4 -.3 c1 1.2 .4 2.8 -2.4 4.6 Z" fill="${ac === '#ffffff' ? '#f28bb6' : ac}" stroke="#b8902a" stroke-width=".5"/>`,
+      pearls: `<g fill="#fbfaf6" stroke="rgba(60,40,30,.35)" stroke-width=".5">${Array.from({ length: 11 }, (_, i) => { const [x, y] = pearl(i / 10); return `<circle cx="${x}" cy="${y}" r="1.15"/>`; }).join('')}</g>`,
+      bowtie: `<g transform="translate(38.5 45.6)"><path d="M0 0 L-5.6 -3.4 L-5.6 3.4 Z M0 0 L5.6 -3.4 L5.6 3.4 Z" fill="${ac}" stroke="${acd}" stroke-width=".9" stroke-linejoin="round"/><rect x="-1.6" y="-1.8" width="3.2" height="3.6" rx="1" fill="${mix(ac, -0.12)}" stroke="${acd}" stroke-width=".8"/></g>`,
+      tie: `<path d="M37.4 47.2 h2.2 l2.2 14.6 l-3.3 3.4 l-3.3 -3.4 Z" fill="${ac}" stroke="${acd}" stroke-width=".9" stroke-linejoin="round"/><path d="M37.2 52.2 l3.4 -1.8 M37.5 57.2 l3.6 -1.9" stroke="${mix(ac, -0.2)}" stroke-width="1"/><path d="M36.4 44.4 h4.2 l-.8 3.2 h-2.6 Z" fill="${mix(ac, -0.12)}" stroke="${acd}" stroke-width=".9" stroke-linejoin="round"/>`,
+      bell: `<rect x="31" y="41.4" width="15" height="4" rx="2" fill="${ac}" stroke="${acd}" stroke-width=".8"/><circle cx="38.5" cy="48" r="2.6" fill="#f2c94c" stroke="#b8902a" stroke-width=".8"/><path d="M36.4 48.2 h4.2 M38.5 48.2 v2.2" stroke="#b8902a" stroke-width=".7"/><circle cx="37.6" cy="47.1" r=".6" fill="#fff" opacity=".7"/>`,
+    }[L.neck] || '';
     const hairBackFill = mix(hc, -0.12);
     const ties = (hair.ties || []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${ac}" stroke="${acd}" stroke-width=".7"/>`).join('');
 
@@ -946,7 +1139,7 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       ${arm(...left)}
       <rect x="35" y="36" width="7" height="10" ${sk}/>
       ${dressSkirt}
-      ${torso}${neckline}${showMotif ? motif : ''}${bib}
+      ${torso}${neckline}${showMotif ? motif : ''}${bib}${neck}
       <circle cx="24.6" cy="29" r="3" ${sk}/><circle cx="51.4" cy="29" r="3" ${sk}/>
       <circle cx="38" cy="27" r="14" fill="url(#${g('skin')})" stroke="rgba(90,50,30,.35)" stroke-width="1.2"/>
       ${brows}${eyes}${blush}${extra}${mouth}${glasses}
@@ -954,7 +1147,7 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       ${hair.band && !hideTop ? `<g fill="${ac}">${hair.band}</g>` : ''}${ties}
       ${hat}
       ${arm(...right)}`;
-    return `<defs>${RG(g('skin'), [[0, mix(skin, 0.12)], [1, skin]], 0.42, 0.38, 0.62)}${LG(g('top'), [[0, top], [1, mix(top, -0.1)]])}${LG(g('hair'), [[0, mix(hc, 0.18)], [1, mix(hc, -0.06)]])}${pat}${SHADOW(g('sh'))}</defs>
+    return `<defs>${RG(g('skin'), [[0, mix(skin, 0.12)], [1, skin]], 0.42, 0.38, 0.62)}${LG(g('top'), [[0, top], [1, mix(top, -0.1)]])}${LG(g('hair'), [[0, mix(hc, 0.18)], [1, mix(hc, -0.06)]])}${pat}${legPats}${SHADOW(g('sh'))}</defs>
       ${view === 'full' ? shade(g('sh'), 40, 145, 22, 4) : ''}
       ${legs}${garment}
       ${pose === 'sneak' ? `<g transform="rotate(14 38 96) translate(0 8)">${body}</g>` : body}`;

@@ -422,6 +422,53 @@ p { line-height: 1.45; margin: 0 0 .75em; }
 .place-home { left: 22%; top: 74%; }
 .place-shop { left: 78%; top: 74%; }
 
+/* the little extras on the map: neighbours, a windmill, a playground and things that move */
+.map-bits i { position: absolute; transform: translate(-50%, -100%); }
+.map-bits svg { width: 100%; height: auto; display: block; overflow: visible; }
+.map-bits [data-poke] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.map-bits .smoke circle { animation: smoke 3.5s ease-in-out infinite; }
+.map-bits .smoke circle:nth-child(2) { animation-delay: .6s; } .map-bits .smoke circle:nth-child(3) { animation-delay: 1.2s; }
+.mb-cottage1 { left: 22%; top: 44%; width: clamp(38px, 5vw, 58px); }
+.mb-cottage2 { left: 60%; top: 13%; width: clamp(34px, 4.4vw, 52px); }
+.mb-mill { left: 10%; top: 52%; width: clamp(40px, 6vw, 70px); }
+.mill-blades { transform-box: view-box; transform-origin: 30px 32px; animation: spin 9s linear infinite; }
+.mb-mill.poked .mill-blades { animation-duration: .7s; }
+.mb-swings { left: 93%; top: 58%; width: clamp(42px, 6vw, 70px); }
+.mb-swings .swing { transform-box: view-box; transform-origin: 27px 10px; animation: swing 1.6s ease-in-out infinite alternate; }
+.mb-swings .swing.s2 { transform-origin: 45px 10px; animation-delay: -.8s; animation-duration: 1.9s; }
+.mb-swings.poked .swing { animation-duration: .45s; }
+.mb-bench { left: 34%; top: 93%; width: clamp(36px, 5vw, 56px); }
+.mb-cat { left: 43%; top: 94%; width: clamp(22px, 3vw, 34px); }
+.mb-cat .map-tail { transform-box: view-box; transform-origin: 24.5px 35px; animation: tailWag 1.4s ease-in-out infinite alternate; }
+.mb-cat.poked svg { animation: catHop .5s ease-out; }
+@keyframes catHop { 40% { transform: translateY(-6px) scale(1.06); } }
+.mb-garden { left: 72%; top: 97%; width: clamp(48px, 7vw, 80px); }
+.mb-car { width: clamp(28px, 3.6vw, 40px); transform: translate(-50%, -78%); animation: mapCar 26s linear infinite; }
+.mb-car svg { animation: carFlip 26s step-end infinite; }
+@keyframes mapCar {
+  0%, 2% { left: 30.2%; top: 77.1%; } 5.2% { left: 33%; top: 77.8%; } 14.9% { left: 41.5%; top: 79.5%; } 24.5% { left: 50%; top: 80%; }
+  34.1% { left: 58.5%; top: 79.5%; } 43.8% { left: 67%; top: 77.8%; } 47%, 52% { left: 69.8%; top: 77.1%; } 55.2% { left: 67%; top: 77.8%; }
+  64.9% { left: 58.5%; top: 79.5%; } 74.5% { left: 50%; top: 80%; } 84.1% { left: 41.5%; top: 79.5%; } 93.8% { left: 33%; top: 77.8%; } 97%, 100% { left: 30.2%; top: 77.1%; }
+}
+@keyframes carFlip { 0% { transform: none; } 49.5% { transform: scaleX(-1); } 99.5% { transform: none; } }
+.mb-bf { width: clamp(14px, 1.8vw, 20px); pointer-events: none; animation: bfFly 11s ease-in-out infinite; }
+.mb-bf1 { left: 26%; top: 40%; } .mb-bf2 { left: 72%; top: 62%; animation-delay: -4s; animation-duration: 13s; } .mb-bf3 { left: 57%; top: 91%; animation-delay: -7s; }
+.mb-bf .bf-wings { transform-box: view-box; transform-origin: 10px 8px; animation: flap .22s ease-in-out infinite alternate; }
+@keyframes flap { to { transform: scaleX(.25); } }
+@keyframes bfFly { 0%, 100% { translate: 0 0; } 25% { translate: 30px -18px; } 50% { translate: 8px -34px; } 75% { translate: -24px -12px; } }
+.mb-birds { z-index: 2; top: 24%; width: clamp(36px, 4vw, 50px); pointer-events: none; animation: birdsFly 34s linear -12s infinite; }
+.mb-birds .bird-wing { transform-box: fill-box; transform-origin: center; animation: birdFlap .45s ease-in-out infinite alternate; }
+@keyframes birdFlap { to { transform: scaleY(.35); } }
+@keyframes birdsFly { from { left: -8%; translate: 0 30px; } to { left: 108%; translate: 0 -50px; } }
+.mb-balloon { z-index: 2; top: 10%; width: clamp(26px, 3.4vw, 40px); animation: balloonFly 70s linear -26s infinite; }
+.mb-balloon b { display: block; animation: balloonBob 3s ease-in-out infinite alternate; }
+.mb-balloon.poked b { animation: balloonBob .25s ease-in-out 6 alternate; }
+@keyframes balloonFly { from { left: -8%; } to { left: 108%; } }
+@keyframes balloonBob { to { transform: translateY(-6px); } }
+.map-say { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 6px)); background: #fff; border-radius: 12px; padding: 3px 10px; font-weight: 800; font-size: .85rem; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none; animation: sayIn .2s ease-out; }
+.map-say.below { transform: translate(-50%, 6px); }
+@keyframes sayIn { from { opacity: 0; } }
+
 /* ---- vet ------------------------------------------------------------------- */
 .vet-room { position: relative; overflow: hidden; min-height: 100%; padding: 12px 16px 24px;
   background: linear-gradient(#eef6f1, #f7f1e8 70%); }

@@ -1,9 +1,9 @@
 // Kocie dni: scenes, UI and player actions.
-import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
+import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, OWNER_DRESSES, HOUSE_ROOMS } from './data.js';
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor, generateCat, designCat, dreamCoats, DREAM_EYES, DREAM_SIZES } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
-  BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND,
+  BIGBED, BOX, WARDROBE, FRAME, frameSVG, windowSVG, FLOOR_LAMP, WALL_CLOCK, PENDANT, STRING_LIGHTS, TREE, POND, MAP_ART,
   FURNITURE, TOOLS, SIGNALS, BROOM, JUG, PUDDLE, TREAT, KIBBLE, CARRIER, CARRIER_BARS,
   ownerSVG, ANGER, BROKEN_HEART, CLOCK_ICON, SCOOP, BATHTUB, SINK, MIRROR, PAPER, PAPER_TRAIL, litterSVG, WASHER, TOWELS,
   FENCE, GATE, GARDEN_TREE, FLOWER_BED, BIRDBATH, PATIO,
@@ -623,6 +623,17 @@ function renderMap() {
       ${asylum ? '' : `<div class="pond" aria-hidden="true">${POND}</div>`}
       <div class="flowers" aria-hidden="true">${'<i></i>'.repeat(7)}</div>
       <div class="trees" aria-hidden="true">${[0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1].map((k) => `<i>${TREE(k)}</i>`).join('')}</div>
+      <div class="map-bits" aria-hidden="true">
+        <i class="mb-cottage1">${MAP_ART.cottageBlue}</i><i class="mb-cottage2">${MAP_ART.cottageGreen}</i>
+        <i class="mb-garden">${MAP_ART.garden}</i><i class="mb-bench">${MAP_ART.bench}</i>
+        <i class="mb-mill" data-poke="mill">${MAP_ART.windmill}</i>
+        <i class="mb-swings" data-poke="swings">${MAP_ART.swings}</i>
+        <i class="mb-cat" data-poke="cat">${MAP_ART.cat}</i>
+        <i class="mb-car" data-poke="car">${MAP_ART.car}</i>
+        ${['#f6b8ca', '#ffd166', '#9fd3f0'].map((c, i) => `<i class="mb-bf mb-bf${i + 1}">${MAP_ART.butterfly(c)}</i>`).join('')}
+        <i class="mb-birds">${MAP_ART.birds}</i>
+        <i class="mb-balloon" data-poke="balloon"><b>${MAP_ART.balloon}</b></i>
+      </div>
       <h2 class="map-title">${t('Where to?')}</h2>
       ${places.map(([k, label]) => {
         const lock = lockReason(k);
@@ -632,7 +643,10 @@ function renderMap() {
           ${BUILDINGS[k]}${alert}<span>${lock ? ICONS.lock : ''}${t(label)}</span></button>`;
       }).join('')}
     </div>`;
-  sceneEl.querySelector('.map').addEventListener('click', (e) => {
+  const mapEl = sceneEl.querySelector('.map');
+  mapEl.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-poke]');
+    if (p) return pokeMap(mapEl, p);
     const b = e.target.closest('.place');
     if (!b) return;
     const lock = lockReason(b.dataset.dest);
@@ -640,6 +654,26 @@ function renderMap() {
     if (b.dataset.dest === 'vet') S.vetFor = (S.cats.find((c) => c.sick && !c.away) || home().find((c) => c.id === S.sel) || home()[0] || cur()).id;
     travel(b.dataset.dest);
   });
+}
+
+// The little things on the map react when you tap them.
+const MAP_POKES = { cat: ['Meow!', 'Prrr…', 'Mrrr?'], car: ['Beep beep!'], balloon: ['Hello down there!'], mill: ['Whoosh!'], swings: ['Wheee!'] };
+function pokeMap(mapEl, el) {
+  if (el.classList.contains('poked')) return;
+  const kind = el.dataset.poke;
+  el.classList.add('poked');
+  const say = document.createElement('b');
+  say.className = 'map-say';
+  say.textContent = t(pick(MAP_POKES[kind]));
+  mapEl.appendChild(say);
+  // Above the thing, kept inside the map (below it when there is no room on top).
+  const r = el.getBoundingClientRect(), m = mapEl.getBoundingClientRect();
+  const half = say.offsetWidth / 2 + 6;
+  say.style.left = `${clamp(r.left - m.left + r.width / 2, half, m.width - half)}px`;
+  if (r.top - m.top < say.offsetHeight + 12) say.classList.add('below');
+  say.style.top = `${say.classList.contains('below') ? r.bottom - m.top : r.top - m.top}px`;
+  if (kind === 'cat') burst(mapEl, r.left - m.left + r.width / 2, r.top - m.top + 6, HEART, 'heart', 3);
+  setTimeout(() => { el.classList.remove('poked'); say.remove(); }, 1800);
 }
 
 // Pops a cat into the carrier and walks to the vet.
@@ -2917,7 +2951,7 @@ const LOOK_TABS = [
   ['top', 'Top', [['topStyle', 'Style', 'top'], ['pattern', 'Pattern', 'top'], ['top', 'Colour']]],
   ['bottom', 'Bottom', [['bottom', 'Style', 'bottom'], ['bottomColor', 'Colour']]],
   ['shoes', 'Shoes', [['shoes', 'Style', 'shoes'], ['shoeColor', 'Colour']]],
-  ['extras', 'Extras', [['hat', 'Hats and hair things', 'head'], ['accent', 'Accent colour (bows, hats, hair ties, prints)']]],
+  ['extras', 'Extras', [['hat', 'Hats and hair things', 'head'], ['neck', 'Round your neck', 'top'], ['accent', 'Accent colour (bows, hats, scarves, hair ties, prints)']]],
 ];
 function randomLook() {
   const O = OWNER_OPTIONS;
@@ -2925,6 +2959,7 @@ function randomLook() {
   const look = Object.fromEntries(Object.keys(OWNER_DEFAULT).map((k) => [k, one(k)]));
   if (chance(0.6)) look.glasses = 'none';
   if (chance(0.45)) look.hat = 'none';
+  if (chance(0.6)) look.neck = 'none';
   if (chance(0.4)) look.pattern = 'plain';
   return look;
 }
@@ -2941,7 +2976,7 @@ function showLook() {
       <button class="look-thumb ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${look[key] === v}"><span class="lt-pic">${ownerSVG({ ...look, [key]: v }, 'stand', view)}</span><small>${t(l)}</small></button>`).join('')}</div></div>`;
   const tabBody = () => {
     const [, , rows] = LOOK_TABS.find(([k]) => k === tab);
-    const note = tab === 'bottom' && look.topStyle === 'dress' ? `<p class="small muted look-note">${t('You are wearing a dress. Pick another top to show these.')}</p>` : '';
+    const note = tab === 'bottom' && OWNER_DRESSES.includes(look.topStyle) ? `<p class="small muted look-note">${t('You are wearing a dress. Pick another top to show these.')}</p>` : '';
     return note + rows.map(([key, label, view]) => (view ? thumbRow(key, t(label), view) : swatchRow(key, t(label)))).join('');
   };
   const m = modal(`
