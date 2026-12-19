@@ -2961,7 +2961,8 @@ const LOOK_TABS = [
   ['top', 'Top', [['topStyle', 'Style', 'top'], ['pattern', 'Pattern', 'top'], ['top', 'Colour']]],
   ['bottom', 'Bottom', [['bottom', 'Style', 'bottom'], ['bottomColor', 'Colour']]],
   ['shoes', 'Shoes', [['shoes', 'Style', 'shoes'], ['shoeColor', 'Colour']]],
-  ['extras', 'Extras', [['hat', 'Hats and hair things', 'head'], ['neck', 'Round your neck', 'top'], ['accent', 'Accent colour (bows, hats, scarves, hair ties, prints)']]],
+  ['extras', 'Extras', [['hat', 'Hats and hair things', 'head'], ['neck', 'Round your neck', 'upper'], ['accent', 'Accent colour (bows, hats, scarves, hair ties, prints)']]],
+  ['props', 'Props', [['back', 'On your back', 'upper'], ['hold', 'In your hand', 'upper'], ['accent', 'Accent colour (capes, wings, balloons, lollipops)']]],
 ];
 function randomLook() {
   const O = OWNER_OPTIONS;
@@ -2970,6 +2971,8 @@ function randomLook() {
   if (chance(0.6)) look.glasses = 'none';
   if (chance(0.45)) look.hat = 'none';
   if (chance(0.6)) look.neck = 'none';
+  if (chance(0.7)) look.back = 'none';
+  if (chance(0.7)) look.hold = 'none';
   if (chance(0.4)) look.pattern = 'plain';
   return look;
 }
@@ -2986,7 +2989,7 @@ function showLook() {
       <button class="look-thumb ${look[key] === v ? 'on' : ''}" data-k="${key}" data-v="${v}" aria-pressed="${look[key] === v}"><span class="lt-pic">${ownerSVG({ ...look, [key]: v }, 'stand', view)}</span><small>${t(l)}</small></button>`).join('')}</div></div>`;
   const tabBody = () => {
     const [, , rows] = LOOK_TABS.find(([k]) => k === tab);
-    const note = tab === 'bottom' && OWNER_DRESSES.includes(look.topStyle) ? `<p class="small muted look-note">${t('You are wearing a dress. Pick another top to show these.')}</p>` : '';
+    const note = tab === 'bottom' && OWNER_DRESSES.includes(look.topStyle) ? `<p class="small muted look-note">${t('Your top covers these. Pick another top to show them.')}</p>` : '';
     return note + rows.map(([key, label, view]) => (view ? thumbRow(key, t(label), view) : swatchRow(key, t(label)))).join('');
   };
   const m = modal(`

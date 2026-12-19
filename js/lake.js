@@ -389,7 +389,7 @@ function stopMode() {
 
 function ownerPose(pose) {
   const o = $('.lk-owner .lo-in', scene);
-  if (o) o.innerHTML = ownerSVG(S.owner, pose) + (mode === 'fish' ? ROD : '');
+  if (o) o.innerHTML = ownerSVG(mode === 'fish' ? { ...S.owner, hold: 'none' } : S.owner, pose) + (mode === 'fish' ? ROD : '');
 }
 
 // ---- skipping stones ----------------------------------------------------------

@@ -1,6 +1,6 @@
 // Service worker for Kocie dni: caches the app shell so the game works offline.
 // Bump VERSION when releasing changes.
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE = `game-of-cat-${VERSION}`;
 const ASSETS = [
   './',
@@ -17,6 +17,7 @@ const ASSETS = [
   'js/util.js',
   'js/lake.js',
   'js/lake-art.js',
+  'js/season.js',
   'js/i18n.js',
   'js/lang/grammar.js',
   'js/lang/pl-data.js',
