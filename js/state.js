@@ -3,6 +3,7 @@ import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERS
 import { generateShelter, generateCat } from './cats.js';
 import { todayStr, clamp, chance, pick, pickWeighted, shuffle, randInt, euro } from './util.js';
 import { t, catP } from './i18n.js';
+import { season } from './season.js';
 
 const KEY = 'gameOfCat.save.v1';
 const VERSION = 3;
@@ -358,7 +359,9 @@ function catNight(s, cat) {
 // A runaway cat goes to the lake and gets busy there.
 export function runAway(s, cat) {
   cat.daily.escaped = true;
-  cat.away = { place: 'lake', activity: pickWeighted(Object.entries(LAKE_ACTIVITIES)), since: s.clock };
+  // No frogs or butterflies to chase in winter.
+  const acts = Object.entries(LAKE_ACTIVITIES).filter(([k]) => season() !== 'winter' || (k !== 'frog' && k !== 'butterfly'));
+  cat.away = { place: 'lake', activity: pickWeighted(acts), since: s.clock };
 }
 
 export function adoptCat(s, cat, name) {

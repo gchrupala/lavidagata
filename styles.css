@@ -2040,6 +2040,76 @@ body[data-phone] .tool svg { width: 26px; height: 26px; flex: none; }
 body[data-phone] .obj-menu.cat-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(320px, calc(100% - 16px)); }
 body[data-phone] .obj-menu.cat-menu b, body[data-phone] .obj-menu.cat-menu small { grid-column: 1 / -1; }
 
+/* ---- seasons and weather: season.js sets body[data-season] and body[data-weather] ----- */
+.wx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 8; }
+.map .wx { z-index: 4; }
+.wx i { position: absolute; top: 0; height: 100%; animation: wxFall linear infinite; }
+.wx i::before { content: ''; position: absolute; left: 0; top: 0; }
+.wx-flake::before { width: calc(7px * var(--size)); height: calc(7px * var(--size)); border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(110,140,170,.55); }
+.wx i.wx-drop { animation-name: wxRain; animation-timing-function: linear; }
+.wx-drop::before { width: 1.6px; height: calc(18px * var(--size)); border-radius: 2px; background: linear-gradient(rgba(255,255,255,0), rgba(215,232,248,.95)); transform: rotate(12deg); }
+.wx-leaf::before, .wx-petal::before { width: calc(11px * var(--size)); height: calc(7px * var(--size)); border-radius: 0 80% 0 80%; background: #e8873a; animation: wxSpin 1.8s ease-in-out infinite alternate; }
+.wx-leaf:nth-child(3n)::before { background: #c9572a; } .wx-leaf:nth-child(3n+1)::before { background: #f2c14e; }
+.wx-petal::before { width: calc(8px * var(--size)); height: calc(6px * var(--size)); background: #f9c9da; box-shadow: inset 0 0 0 1px rgba(231,154,182,.6); }
+@keyframes wxFall { 0% { transform: translate(0, -6%); } 50% { transform: translate(var(--sway), 47%); } 100% { transform: translate(0, 100%); } }
+@keyframes wxRain { from { transform: translate(0, -10%); } to { transform: translate(-34px, 100%); } }
+@keyframes wxSpin { from { transform: rotate(-50deg); } to { transform: rotate(60deg) scaleX(.7); } }
+
+/* map */
+body[data-season="spring"] .map { background: radial-gradient(ellipse at 25% 20%, rgba(255,255,230,.35), transparent 45%), radial-gradient(rgba(60,120,50,.14) 1.6px, transparent 2.2px) 0 0 / 24px 24px, radial-gradient(rgba(249,201,218,.75) 1.6px, transparent 2.3px) 12px 12px / 36px 30px, linear-gradient(160deg, #c2e6a4, #a2d487 55%, #8dc674); }
+body[data-season="autumn"] .map { background: radial-gradient(ellipse at 25% 20%, rgba(255,240,210,.35), transparent 45%), radial-gradient(rgba(120,90,30,.16) 1.6px, transparent 2.2px) 0 0 / 24px 24px, radial-gradient(rgba(232,135,58,.6) 1.8px, transparent 2.5px) 12px 12px / 40px 34px, linear-gradient(160deg, #d3d08a, #bdbd6c 55%, #a8a95c); }
+body[data-season="winter"] .map { background: radial-gradient(ellipse at 25% 20%, rgba(255,255,255,.6), transparent 45%), radial-gradient(rgba(140,170,200,.22) 1.6px, transparent 2.2px) 0 0 / 24px 24px, linear-gradient(160deg, #f5f9fc, #e6eef5 55%, #d8e4ee); }
+body[data-season="winter"] .roads .edge { stroke: #c3ccd4; }
+body[data-season="winter"] .roads .fill { stroke: #e9e5dc; }
+body[data-season="winter"] .roads .dash { stroke: #c3ccd4; }
+body[data-season="winter"] .map .clouds i { background: rgba(90,120,150,.12); }
+body[data-season="autumn"] .flowers i { background: #e8873a; box-shadow: 9px 3px 0 #f2c14e, 3px 10px 0 #c0392b, 14px 11px 0 #e8873a, -6px 8px 0 #b5651d; }
+body[data-season="winter"] .flowers, body[data-season="winter"] .mb-bf, body[data-season="autumn"] .mb-bf2, body[data-season="autumn"] .mb-bf3 { display: none; }
+.mb-snowman { left: 19%; top: 95%; width: clamp(24px, 3.2vw, 36px); }
+body[data-weather="rain"] .map, body[data-weather="snow"] .map { filter: saturate(.85) brightness(.97); }
+
+/* lake */
+body[data-season="winter"] .lake-scene:not(.tod-evening):not(.tod-dusk) { --sky1: #a5cfe9; --sky2: #eef6fb; }
+body:is([data-weather="rain"], [data-weather="snow"]) .lake-scene:not(.tod-evening):not(.tod-dusk) { --sky1: #a7b8c7; --sky2: #e2e8ed; }
+body:is([data-weather="rain"], [data-weather="snow"]) .lake-scene .lk-sun { display: none; }
+body:is([data-weather="rain"], [data-weather="snow"]) .lake-scene:not(.tod-dusk) .clouds i { background: rgba(228,232,238,.95); }
+body[data-season="spring"] .lk-hills { background: radial-gradient(ellipse 30% 100% at 20% 100%, #9fd486 98%, transparent), radial-gradient(ellipse 34% 90% at 70% 100%, #86c472 98%, transparent); }
+body[data-season="autumn"] .lk-hills { background: radial-gradient(ellipse 30% 100% at 20% 100%, #ccb45c 98%, transparent), radial-gradient(ellipse 34% 90% at 70% 100%, #b69844 98%, transparent); }
+body[data-season="autumn"] .lk-shore { background: radial-gradient(rgba(201,87,42,.55) 2px, transparent 2.6px) 0 0 / 30px 22px, radial-gradient(rgba(90,80,30,.2) 1.5px, transparent 2px) 0 0 / 16px 12px, linear-gradient(#d8c59a 0 10%, #b9b864 10%, #a3a050); }
+body[data-season="winter"] .lk-hills { background: radial-gradient(ellipse 30% 100% at 20% 100%, #f4f8fb 98%, transparent), radial-gradient(ellipse 34% 90% at 70% 100%, #e3ecf3 98%, transparent); }
+body[data-season="winter"] .lk-shore { background: radial-gradient(rgba(140,170,200,.3) 1.5px, transparent 2px) 0 0 / 16px 12px, linear-gradient(#cdd9e2 0 10%, #f5f9fc 10%, #e4edf4); }
+body[data-season="winter"] .lake-scene:not(.tod-evening):not(.tod-dusk) .lk-water { background: linear-gradient(#a2c4d8, #6f99b6); }
+body[data-season="winter"] .lk-water::before, body[data-season="winter"] .lk-water::after { content: ''; position: absolute; left: 0; right: 0; }
+body[data-season="winter"] .lk-water::before { top: 0; height: 12%; background: linear-gradient(rgba(238,246,252,.95), rgba(238,246,252,0)); }
+body[data-season="winter"] .lk-water::after { bottom: 0; height: 18%; background: linear-gradient(rgba(238,246,252,0), rgba(238,246,252,.95) 55%); }
+body[data-season="winter"] .lk-lily, body[data-season="winter"] .lk-fireflies, body[data-season="winter"] .lake-scene:not(.act-frog) .lk-frog { display: none; }
+body[data-season="winter"] .lk-rain { background: radial-gradient(#fff 1.7px, transparent 2.3px) 0 0 / 34px 30px, radial-gradient(#fff 1.2px, transparent 1.8px) 17px 15px / 26px 24px; }
+body[data-season="winter"] .raining .lk-rain { animation: snowfall 3s linear infinite; }
+body[data-season="winter"] .lake-scene.raining { filter: none; }
+@keyframes snowfall { to { background-position: 34px 60px, 43px 63px; } }
+
+/* garden and sunroom */
+body[data-season="spring"] .g-hedge { background: radial-gradient(circle at 18px 18px, #f9c9da 3px, transparent 3.8px) 0 0 / 60px 60px, radial-gradient(circle at 40px 26px, #fff 2.6px, transparent 3.2px) 0 0 / 60px 60px, radial-gradient(circle at 30px 30px, #7cbb68 28px, transparent 29px) 0 0 / 60px 60px, linear-gradient(transparent 30px, #62a653 30px); }
+body[data-season="autumn"] .g-hedge { background: radial-gradient(circle at 30px 30px, #b3a142 28px, transparent 29px) 0 0 / 60px 60px, radial-gradient(circle at 20px 22px, #d9843a 6px, transparent 7px) 0 0 / 60px 60px, linear-gradient(transparent 30px, #8f8a3a 30px); }
+body[data-season="autumn"] .rm-garden .rm-floor { background: radial-gradient(ellipse 6px 3.5px, #e8873a 98%, transparent) 0 0 / 70px 50px, radial-gradient(ellipse 6px 3.5px, #c9572a 98%, transparent) 35px 25px / 90px 60px, radial-gradient(rgba(90,80,30,.18) 1.5px, transparent 2px) 0 0 / 18px 14px, linear-gradient(#b5c46a, #99a953); }
+body[data-season="winter"] .rm-garden .rm-wall { background: linear-gradient(#b4d1e5, #e8f1f7 70%, #f4f8fb); }
+body[data-season="winter"] .g-hedge { background: radial-gradient(ellipse 22px 9px at 30px 8px, #fbfdff 98%, transparent) 0 0 / 60px 60px, radial-gradient(circle at 30px 30px, #5d8f55 28px, transparent 29px) 0 0 / 60px 60px, linear-gradient(transparent 30px, #4f8048 30px); }
+body[data-season="winter"] .rm-garden .rm-floor { background: radial-gradient(rgba(140,170,200,.25) 1.5px, transparent 2px) 0 0 / 18px 14px, linear-gradient(#f5f9fc, #e1eaf1); }
+body:is([data-weather="rain"], [data-weather="snow"]) .rm-garden .rm-wall { background: linear-gradient(#aebdcb, #e1e7ec 70%, #eef2f3); }
+body:is([data-weather="rain"], [data-weather="snow"]) .g-sun { display: none; }
+body:is([data-weather="rain"], [data-weather="snow"]) .rm-garden .clouds i { background: rgba(232,236,240,.95); }
+body[data-season="autumn"] .sun-glass { background: repeating-linear-gradient(90deg, transparent 0 116px, #f4f1ea 116px 126px), linear-gradient(transparent 46%, #f4f1ea 46% calc(46% + 8px), transparent 0), radial-gradient(ellipse 140px 60px at 20% 92%, #ccb45c 60%, transparent 62%), radial-gradient(ellipse 200px 70px at 70% 96%, #b69844 60%, transparent 62%); }
+body[data-season="winter"] .sun-glass { background: repeating-linear-gradient(90deg, transparent 0 116px, #f4f1ea 116px 126px), linear-gradient(transparent 46%, #f4f1ea 46% calc(46% + 8px), transparent 0), radial-gradient(ellipse 140px 60px at 20% 92%, #f5f9fc 60%, transparent 62%), radial-gradient(ellipse 200px 70px at 70% 96%, #e2ebf2 60%, transparent 62%); }
+body[data-season="winter"] .rm-sunroom .rm-wall { background: linear-gradient(#b4d1e5, #eef5fa 75%, #eef3f6); }
+
+/* walk */
+body[data-season="autumn"] .walk-scene .hill { background: linear-gradient(#d3c66e, #b9a64e); }
+body[data-season="winter"] .walk-scene { background: linear-gradient(#a9cbe2, #eef5fa 65%); }
+body[data-season="winter"] .walk-scene .hill { background: linear-gradient(#f7fafc, #e2ebf2); }
+body[data-season="winter"] .walk-scene .path { background: linear-gradient(#ece8e0, #d6d0c4); box-shadow: 0 -2px 0 #c3ccd4; }
+body[data-season="winter"] .walk-flowers { display: none; }
+body:is([data-weather="rain"], [data-weather="snow"]) .walk-scene .sun { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

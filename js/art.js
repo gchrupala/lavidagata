@@ -1,6 +1,7 @@
 // Small hand-drawn SVG art: icons, shop items, furniture, buildings.
 import { OWNER_DEFAULT, OWNER_DRESSES } from './data.js';
 import { t } from './i18n.js';
+import { season, weather } from './season.js';
 
 const svg = (vb, body, cls = '') => `<svg viewBox="${vb}" class="${cls}" aria-hidden="true">${body}</svg>`;
 const O = 'rgba(60,40,30,.35)';
@@ -244,20 +245,30 @@ export const VASE = paint('0 0 50 70', (g) => `
 
 export const SHARDS = svg('0 0 90 30', `<path d="M8 26l10-14 8 14zM30 28l6-18 12 16zM56 27l12-10 6 12zM78 28l4-8 6 8z" fill="#5fa9a3" stroke="${O}" stroke-width="1.5"/><path d="M33 24l3-8 5 7z" fill="#f6ecd8"/><path d="M40 26c6-4 10-3 14 0" stroke="#4d8a4a" stroke-width="2.5" fill="none"/><path d="M52 22c-3-2-3-6 0-7c2 2 3 4 0 7z" fill="#e2574c"/>`);
 
-export const windowSVG = (curtain = '#e98a6c', curtainDark = '#c96c50') => paint('0 0 120 110', (g) => `
+// The view outside follows the season and the day's weather.
+const VIEW = {
+  spring: { hills: ['#a8d98f', '#86c473'], tree: ['#79b86a', '#8cc47a'] },
+  summer: { hills: ['#9ccf8a', '#7cbb6b'], tree: ['#5f9f50', '#6fae5c'] },
+  autumn: { hills: ['#d9c46e', '#c4a24c'], tree: ['#e8873a', '#f2a541'] },
+  winter: { hills: ['#f4f8fb', '#e2ecf3'], tree: null },
+};
+export const windowSVG = (curtain = '#e98a6c', curtainDark = '#c96c50') => { const sn = season(), wx = weather(), v = VIEW[sn]; return paint('0 0 120 110', (g) => `
   <defs>
-    ${LG(g('sky'), [[0, '#7cc0ec'], [1, '#d6effb']])}
+    ${LG(g('sky'), sn === 'winter' || wx !== 'clear' ? [[0, '#a9c3d8'], [1, '#e6eef4']] : [[0, '#7cc0ec'], [1, '#d6effb']])}
     ${LG(g('fr'), [[0, '#fbf7f0'], [1, '#e2d8c8']])}
     ${LG(g('cu'), [[0, curtainDark], [0.25, curtain], [0.5, curtainDark], [0.75, curtain], [1, curtainDark]], 1, 0)}
     ${RG(g('sun'), [[0, '#fff8c8'], [0.5, '#ffe98a', 0.9], [1, '#ffe98a', 0]])}
   </defs>
   <rect x="0" y="0" width="120" height="104" rx="4" fill="url(#${g('fr')})" ${S}/>
   <rect x="8" y="8" width="104" height="88" fill="url(#${g('sky')})"/>
-  <circle cx="88" cy="28" r="16" fill="url(#${g('sun')})"/>
+  ${wx === 'clear' ? `<circle cx="88" cy="28" r="16" fill="url(#${g('sun')})"/>` : '<g fill="#dfe6ec"><circle cx="76" cy="24" r="9"/><circle cx="88" cy="20" r="11"/><circle cx="100" cy="25" r="8"/><rect x="70" y="24" width="38" height="9" rx="4.5"/></g>'}
   <g fill="#fff" opacity=".9"><circle cx="28" cy="28" r="7"/><circle cx="36" cy="25" r="9"/><circle cx="45" cy="29" r="6"/><rect x="24" y="28" width="26" height="7" rx="3.5"/></g>
-  <path d="M8 70 C30 58 52 60 72 66 S102 62 112 58 V96 H8 Z" fill="#9ccf8a"/>
-  <path d="M8 82 C34 72 66 76 112 70 V96 H8 Z" fill="#7cbb6b"/>
-  <rect x="80" y="54" width="3" height="14" fill="#7a5233"/><circle cx="81.5" cy="50" r="9" fill="#5f9f50"/><circle cx="78" cy="53" r="5" fill="#6fae5c"/>
+  <path d="M8 70 C30 58 52 60 72 66 S102 62 112 58 V96 H8 Z" fill="${v.hills[0]}"/>
+  <path d="M8 82 C34 72 66 76 112 70 V96 H8 Z" fill="${v.hills[1]}"/>
+  ${v.tree ? `<rect x="80" y="54" width="3" height="14" fill="#7a5233"/><circle cx="81.5" cy="50" r="9" fill="${v.tree[0]}"/><circle cx="78" cy="53" r="5" fill="${v.tree[1]}"/>${sn === 'spring' ? `<g fill="${BLOSSOM}"><circle cx="78" cy="47" r="1.6"/><circle cx="85" cy="49" r="1.6"/><circle cx="81" cy="54" r="1.6"/><circle cx="76" cy="54" r="1.4"/></g>` : ''}`
+    : '<path d="M81.5 68 V48 M81.5 56 l-6 -6 M81.5 53 l6 -7 M81.5 49 l-3 -5" stroke="#7a5233" stroke-width="1.8" stroke-linecap="round"/><path d="M75.5 49.6 l1.6 1.6 M87.5 45.6 l-1.6 1.8" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>'}
+  ${wx === 'snow' ? `<g fill="#fff">${[[16, 14], [30, 44], [48, 20], [62, 40], [74, 12], [96, 46], [104, 16], [40, 60], [20, 58], [88, 64], [54, 74], [102, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4"/>`).join('')}</g>` : ''}
+  ${wx === 'rain' ? `<path d="${[[14, 12], [28, 30], [44, 14], [58, 40], [70, 18], [86, 36], [100, 14], [36, 52], [94, 56], [20, 64], [66, 68], [106, 70]].map(([x, y]) => `M${x} ${y} l-2 6`).join(' ')}" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round"/>` : ''}
   <path d="M26 66 l8 -7 l8 7 v8 h-16 Z" fill="#f2e2c8"/><path d="M24 67 l10 -9 l10 9" stroke="#c8553d" stroke-width="3" fill="none"/>
   <path d="M14 96 L46 8 M30 96 L56 24" stroke="#fff" stroke-opacity=".22" stroke-width="7"/>
   <rect x="57" y="8" width="6" height="88" fill="url(#${g('fr')})"/>
@@ -270,9 +281,9 @@ export const windowSVG = (curtain = '#e98a6c', curtainDark = '#c96c50') => paint
   <circle cx="-24" cy="-12" r="4" fill="#6b4a32"/><circle cx="144" cy="-12" r="4" fill="#6b4a32"/>
   <path d="M-18 -11 C-16 30 -8 72 -20 118 L8 118 C12 76 4 50 14 -11 Z" fill="url(#${g('cu')})" ${S}/>
   <path d="M138 -11 C136 30 128 72 140 118 L112 118 C108 76 116 50 106 -11 Z" fill="url(#${g('cu')})" ${S}/>
-  <path d="M-12 58 Q0 64 10 56 M132 58 Q120 64 110 56" stroke="#f2c14e" stroke-width="3.5" fill="none" stroke-linecap="round"/>`);
+  <path d="M-12 58 Q0 64 10 56 M132 58 Q120 64 110 56" stroke="#f2c14e" stroke-width="3.5" fill="none" stroke-linecap="round"/>`); };
 
-export const WINDOW = windowSVG();
+export const WINDOW = { toString: () => windowSVG() };
 
 export function bowlSVG(kind, level) {
   // level 0..1
@@ -574,25 +585,54 @@ export const LEASH_PERSON = paint('0 0 60 120', (g) => `
   <path d="M18 16 C18 4 42 2 42 14 C36 10 26 10 18 16 Z" fill="#5a3d2b"/>
   <circle cx="34" cy="19" r="1.6" fill="#2a1d17"/><path d="M32 24 q3 2 6 0" stroke="#8a4b3a" stroke-width="1.5" fill="none" stroke-linecap="round"/>`);
 
-export const TREE = (kind = 0) => paint('0 0 60 70', (g) => kind === 1
-  ? `<defs>${LG(g('p'), [[0, '#5fa35a'], [1, '#2f6f3a']], 1, 0)}${SHADOW(g('sh'))}</defs>
+// Trees follow the season: blossom in spring, apples in summer, gold in autumn, bare and snowy in winter.
+const CANOPY = {
+  spring: [[0, '#b8e29c'], [0.6, '#79b86a'], [1, '#4f8f46']],
+  summer: [[0, '#9ad083'], [0.6, '#5fa35a'], [1, '#3f7f3a']],
+  autumn: [[0, '#f8d36a'], [0.55, '#e8933a'], [1, '#b8572a']],
+};
+const BLOSSOM = '#f9c9da';
+export const TREE = (kind = 0, sn = season()) => paint('0 0 60 70', (g) => {
+  if (kind === 1) {
+    return `<defs>${LG(g('p'), [[0, '#5fa35a'], [1, '#2f6f3a']], 1, 0)}${SHADOW(g('sh'))}</defs>
     ${shade(g('sh'), 32, 66, 20, 4)}<rect x="27" y="52" width="6" height="14" fill="#7a5233"/>
-    <path d="M30 2 L46 28 H38 L52 46 H40 L54 60 H6 L20 46 H8 L22 28 H14 Z" fill="url(#${g('p')})" ${S}/>`
-  : `<defs>${RG(g('c'), [[0, '#9ad083'], [0.6, '#5fa35a'], [1, '#3f7f3a']], 0.4, 0.35, 0.7)}${SHADOW(g('sh'))}</defs>
+    <path d="M30 2 L46 28 H38 L52 46 H40 L54 60 H6 L20 46 H8 L22 28 H14 Z" fill="url(#${g('p')})" ${S}/>
+    ${sn === 'winter' ? '<g fill="#fbfdff"><path d="M30 2 L37.6 14.4 Q30 12 22.4 14.4 Z"/><path d="M14 28 H46 L44.2 30.6 Q30 28.8 15.8 30.6 Z"/><path d="M8 46 H52 L50 48.6 Q30 46.8 10 48.6 Z"/><path d="M6 60 H54 L52.6 62 Q30 60.6 7.4 62 Z"/></g>' : ''}`;
+  }
+  if (sn === 'winter') {
+    return `<defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 32, 64, 22, 5)}<ellipse cx="31" cy="64" rx="20" ry="3.4" fill="#fbfdff"/>
+    <path d="M27 64 L28.5 38 h3 L33 64 Z" fill="#7a5233"/>
+    <path d="M30 44 L17 30 M30 41 L44 25 M30 39 V12 M22 35 L12 32 M38 32 L49 30 M24 28 l-5 -8 M37 24 l4 -8 M30 22 l-6 -7 M30 20 l6 -6" stroke="#7a5233" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <path d="M17 29 l3 3 M44 24.6 l-3.4 3.6 M12 31.4 l4.6 1 M49 29.4 l-4.4 .8 M19 19.6 l2.4 3.8 M41 15.6 l-1.8 4 M24 14.6 l3 3.4 M36 13.6 l-3 3 M30 11.6 v4" stroke="#fbfdff" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  const fruit = sn === 'spring'
+    ? `<g fill="${BLOSSOM}" stroke="#e79ab6" stroke-width=".5">${[[19, 30], [26, 16], [37, 22], [42, 33], [31, 37], [14, 37], [33, 10], [23, 25]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3"/>`).join('')}</g>`
+    : sn === 'autumn' ? '<g fill="#e8933a"><ellipse cx="18" cy="65" rx="2.4" ry="1.2"/><ellipse cx="44" cy="64" rx="2.4" ry="1.2"/><ellipse cx="38" cy="66.4" rx="2" ry="1" fill="#c9572a"/></g>'
+      : '<g fill="#e2574c"><circle cx="22" cy="30" r="2"/><circle cx="38" cy="24" r="2"/><circle cx="32" cy="38" r="2"/></g>';
+  return `<defs>${RG(g('c'), CANOPY[sn] || CANOPY.summer, 0.4, 0.35, 0.7)}${SHADOW(g('sh'))}</defs>
     ${shade(g('sh'), 32, 64, 22, 5)}<path d="M27 64 L29 40 h4 L35 64 Z" fill="#7a5233"/>
     <circle cx="20" cy="34" r="14" fill="url(#${g('c')})"/><circle cx="40" cy="34" r="14" fill="url(#${g('c')})"/><circle cx="30" cy="22" r="17" fill="url(#${g('c')})" ${S}/>
-    <circle cx="24" cy="16" r="4" fill="#fff" opacity=".2"/><g fill="#e2574c"><circle cx="22" cy="30" r="2"/><circle cx="38" cy="24" r="2"/><circle cx="32" cy="38" r="2"/></g>`);
+    <circle cx="24" cy="16" r="4" fill="#fff" opacity=".2"/>${fruit}`;
+});
 
-export const POND = paint('0 0 160 90', (g) => `
+// Frozen in winter, with a few leaves floating on it in autumn.
+export const POND = { toString: () => { const sn = season(); return paint('0 0 160 90', (g) => sn === 'winter' ? `
+  <defs>${RG(g('w'), [[0, '#f4fafd'], [0.7, '#d4e7f2'], [1, '#b7d3e4']], 0.45, 0.4, 0.6)}</defs>
+  <ellipse cx="80" cy="48" rx="76" ry="38" fill="#fbfdff" stroke="#dbe6ee" stroke-width="1.5"/>
+  <ellipse cx="80" cy="45" rx="70" ry="33" fill="url(#${g('w')})"/>
+  <path d="M40 40 l14 6 l10 -4 M96 54 l12 -6 l14 4 M70 30 l10 4" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M34 54 q24 -14 52 -6" stroke="#fff" stroke-opacity=".7" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M8 46 v-16 M13 44 v-20 M146 50 v-14 M151 48 v-18" stroke="#b49a6a" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="13" cy="24" rx="2.5" ry="6" fill="#8b5a2b"/><ellipse cx="151" cy="30" rx="2.5" ry="6" fill="#8b5a2b"/>` : `
   <defs>${RG(g('w'), [[0, '#bfe6f7'], [0.7, '#7cc0e4'], [1, '#5aa4d0']], 0.45, 0.4, 0.6)}</defs>
   <ellipse cx="80" cy="48" rx="76" ry="38" fill="#d8c59a"/>
   <ellipse cx="80" cy="45" rx="70" ry="33" fill="url(#${g('w')})"/>
   <path d="M40 40 q10 -4 20 0 M90 56 q10 -4 20 0 M70 30 q8 -3 16 0" stroke="#fff" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/>
   <ellipse cx="112" cy="36" rx="9" ry="5" fill="#6fae6a"/><path d="M112 36 l9 -2" stroke="#7cc0e4" stroke-width="2"/>
-  <circle cx="114" cy="34" r="2.5" fill="#f6b8ca"/>
+  ${sn === 'autumn' ? '<g fill="#e8933a"><ellipse cx="62" cy="50" rx="3" ry="1.5" transform="rotate(20 62 50)"/><ellipse cx="96" cy="40" rx="3" ry="1.5" fill="#d8642a"/><ellipse cx="38" cy="48" rx="2.6" ry="1.3" fill="#f2c14e"/></g>' : '<circle cx="114" cy="34" r="2.5" fill="#f6b8ca"/>'}
   <ellipse cx="50" cy="58" rx="7" ry="4" fill="#6fae6a"/>
   <path d="M8 46 v-16 M13 44 v-20 M146 50 v-14 M151 48 v-18" stroke="#4d8a4a" stroke-width="2.5" stroke-linecap="round"/>
-  <ellipse cx="13" cy="24" rx="2.5" ry="6" fill="#8b5a2b"/><ellipse cx="151" cy="30" rx="2.5" ry="6" fill="#8b5a2b"/>`);
+  <ellipse cx="13" cy="24" rx="2.5" ry="6" fill="#8b5a2b"/><ellipse cx="151" cy="30" rx="2.5" ry="6" fill="#8b5a2b"/>`); } };
 
 // Little extras around the map: neighbours, a windmill, a playground and things that move.
 const COTTAGE = (roof, wall) => paint('0 0 60 58', (g) => `
@@ -629,15 +669,29 @@ export const MAP_ART = {
     <path d="M10 39 v11 M40 39 v11" stroke="#3b3b3b" stroke-width="2.4"/>
     <g fill="#b07a4a" stroke="#7a5233" stroke-width="1"><rect x="5" y="23" width="40" height="3.6" rx="1"/><rect x="5" y="28.6" width="40" height="3.6" rx="1"/><rect x="4" y="35" width="42" height="4.2" rx="1"/></g>
     <path d="M7 26.6 v8.4 M43 26.6 v8.4" stroke="#3b3b3b" stroke-width="2"/>`),
-  garden: paint('0 0 76 48', (g) => `
+  get garden() { const sn = season(); return paint('0 0 76 48', (g) => `
     <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 38, 45, 36, 3)}
     <rect x="4" y="10" width="68" height="30" rx="6" fill="#9b6b45" ${S}/>
     <path d="M9 19 H67 M9 27 H67 M9 35 H67" stroke="#7a5233" stroke-width="1.4" stroke-linecap="round"/>
+    ${sn === 'winter' ? '<path d="M3 16 Q10 6 20 12 Q30 4 40 11 Q52 4 60 11 Q70 6 73 16 L72 30 H4 Z" fill="#fbfdff" stroke="#dbe6ee" stroke-width="1"/><g fill="#e0453a"><circle cx="24" cy="12.6" r="1.6"/><circle cx="52" cy="10.4" r="1.6"/></g>'
+      : sn === 'spring' ? [12, 20, 28, 36, 44, 52, 60, 68].map((x, i) => `<path d="M${x} ${20 + (i % 3) * 7} q-3 -4 -5 -2 M${x} ${20 + (i % 3) * 7} q3 -4 5 -2 M${x} ${20 + (i % 3) * 7} v-3" stroke="#5fa35a" stroke-width="1.5" fill="none" stroke-linecap="round"/>`).join('')
+        : sn === 'autumn' ? [14, 30, 46, 62].map((x, i) => `<ellipse cx="${x}" cy="${24 + (i % 2) * 6}" rx="6" ry="4.6" fill="#ec8a2e" stroke="#b5591a" stroke-width=".9"/><path d="M${x} ${20 + (i % 2) * 6} v-2.6" stroke="#4d8a4a" stroke-width="1.4"/><path d="M${x - 2.6} ${23 + (i % 2) * 6} q2.6 4 5.2 0" stroke="#b5591a" stroke-width=".7" fill="none"/>`).join('')
+          : `
     ${[12, 21, 30, 39, 48, 57, 66].map((x) => `<path d="M${x} 18 l-2.4 -5 M${x} 18 v-6 M${x} 18 l2.4 -5" stroke="#4d8a4a" stroke-width="1.4" stroke-linecap="round"/><path d="M${x - 1.4} 18.4 h2.8 l-1.4 2 Z" fill="#f2a541"/>`).join('')}
     ${[14, 26, 38, 50, 62].map((x) => `<circle cx="${x}" cy="25.6" r="3.6" fill="#8bc47a" stroke="#4d8a4a" stroke-width=".9"/><circle cx="${x}" cy="25.6" r="1.6" fill="#c3e6a8"/>`).join('')}
-    ${[18, 30, 42, 54].map((x) => `<circle cx="${x}" cy="33.6" r="2.6" fill="#e0453a" stroke="#a5242a" stroke-width=".7"/><path d="M${x} 31 l-1 -2.4 M${x} 31 l1.2 -2.4" stroke="#4d8a4a" stroke-width="1"/>`).join('')}
+    ${[18, 30, 42, 54].map((x) => `<circle cx="${x}" cy="33.6" r="2.6" fill="#e0453a" stroke="#a5242a" stroke-width=".7"/><path d="M${x} 31 l-1 -2.4 M${x} 31 l1.2 -2.4" stroke="#4d8a4a" stroke-width="1"/>`).join('')}`}
     <path d="M2 41 H74 M2 45.4 H74" stroke="#fbf8f2" stroke-width="1.6"/>
-    <g fill="#fbf8f2" stroke="rgba(60,40,30,.3)" stroke-width=".7">${Array.from({ length: 12 }, (_, i) => `<path d="M${3 + i * 6.2} 48 v-9 l1.5 -2 l1.5 2 v9 Z"/>`).join('')}</g>`),
+    <g fill="#fbf8f2" stroke="rgba(60,40,30,.3)" stroke-width=".7">${Array.from({ length: 12 }, (_, i) => `<path d="M${3 + i * 6.2} 48 v-9 l1.5 -2 l1.5 2 v9 Z"/>`).join('')}</g>`); },
+  snowman: paint('0 0 40 50', (g) => `
+    <defs>${SHADOW(g('sh'))}</defs>${shade(g('sh'), 20, 47, 16, 2.6)}
+    <circle cx="20" cy="36" r="11" fill="#fbfdff" stroke="#c9d8e4" stroke-width="1.2"/>
+    <circle cx="20" cy="18" r="8" fill="#fbfdff" stroke="#c9d8e4" stroke-width="1.2"/>
+    <path d="M12 28 l-9 -6 M28 28 l9 -7" stroke="#7a4f26" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M13 23.4 Q20 27 27 23.4 l-1 3 Q20 29 14 26.4 Z" fill="#e0453a"/><path d="M24 25 l3 8 l3 -1 l-3 -7" fill="#c0392b"/>
+    <path d="M12 11.6 h16 v-2 h-3 v-8 h-10 v8 h-3 Z" fill="#3a3550"/>
+    <circle cx="17" cy="16.6" r="1.1" fill="#33302b"/><circle cx="23" cy="16.6" r="1.1" fill="#33302b"/>
+    <path d="M20 18.4 l6 1.6 l-6 1 Z" fill="#f08a3c"/>
+    <g fill="#33302b"><circle cx="20" cy="32" r="1.1"/><circle cx="20" cy="37" r="1.1"/><circle cx="20" cy="42" r="1.1"/></g>`),
   balloon: paint('0 0 40 58', (g) => `
     <path d="M20 2 C8 2 3 12 5 21 C7 29 14 33 16 38 H24 C26 33 33 29 35 21 C37 12 32 2 20 2 Z" fill="#e0453a" ${S}/>
     <path d="M20 2 C13 5 12 28 17 38 H23 C28 28 27 5 20 2 Z" fill="#f6d55c"/>
@@ -1231,24 +1285,30 @@ export const GATE = paint('0 0 170 140', (g) => `
   <path d="M20 50 H150 M20 108 H150" stroke="#7a5233" stroke-width="7"/><path d="M24 104 L146 54" stroke="#7a5233" stroke-width="6"/>
   <circle cx="140" cy="80" r="4" fill="#3b2f2a"/>`);
 
-export const GARDEN_TREE = paint('0 0 230 340', (g) => `
-  <defs>${RG(g('c'), [[0, '#9ad083'], [0.6, '#5fa35a'], [1, '#3f7f3a']], 0.4, 0.35, 0.7)}${LG(g('tr'), [[0, '#8b5a2b'], [1, '#6a4020']], 1, 0)}${SHADOW(g('sh'))}</defs>
+// Painted when shown, so it follows the season.
+export const GARDEN_TREE = { toString: () => { const sn = season(); return paint('0 0 230 340', (g) => `
+  <defs>${RG(g('c'), CANOPY[sn] || CANOPY.summer, 0.4, 0.35, 0.7)}${LG(g('tr'), [[0, '#8b5a2b'], [1, '#6a4020']], 1, 0)}${SHADOW(g('sh'))}</defs>
   ${shade(g('sh'), 110, 334, 90, 7)}
   <path d="M92 334 C98 260 96 200 88 160 L112 150 C118 200 120 260 128 334 Z" fill="url(#${g('tr')})" ${S}/>
   <path d="M104 180 C130 170 150 150 168 136" stroke="#7a4f26" stroke-width="12" stroke-linecap="round" fill="none"/>
-  <circle cx="60" cy="110" r="52" fill="url(#${g('c')})"/><circle cx="160" cy="100" r="56" fill="url(#${g('c')})"/><circle cx="110" cy="62" r="62" fill="url(#${g('c')})" ${S}/>
+  ${sn === 'winter' ? `<path d="M100 160 C90 130 70 110 40 96 M104 156 C104 120 110 80 106 20 M110 150 C130 120 160 100 196 92 M60 106 l-20 -28 M78 116 l-8 -40 M106 70 l-26 -30 M108 52 l22 -30 M150 104 l14 -36 M176 96 l18 -16" stroke="#7a4f26" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M40 94 q12 -2 24 6 M42 78 q-4 -2 -6 2 M68 76 q4 -4 6 0 M80 40 q6 -4 10 2 M104 20 q4 -4 6 2 M128 22 q6 -2 6 4 M162 68 q6 -4 6 2 M190 80 q6 -2 8 2 M176 94 q10 -4 20 -2" stroke="#fbfdff" stroke-width="5" stroke-linecap="round" fill="none"/>`
+    : `<circle cx="60" cy="110" r="52" fill="url(#${g('c')})"/><circle cx="160" cy="100" r="56" fill="url(#${g('c')})"/><circle cx="110" cy="62" r="62" fill="url(#${g('c')})" ${S}/>
   <circle cx="90" cy="40" r="12" fill="#fff" opacity=".18"/>
-  <g fill="#e2574c"><circle cx="70" cy="90" r="5"/><circle cx="140" cy="70" r="5"/><circle cx="170" cy="120" r="5"/><circle cx="104" cy="110" r="5"/></g>
+  ${sn === 'spring' ? `<g fill="${BLOSSOM}" stroke="#e79ab6" stroke-width="1">${[[70, 90], [140, 70], [170, 120], [104, 110], [60, 128], [124, 40], [90, 64], [150, 96], [40, 104], [186, 98], [112, 84]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7"/>`).join('')}</g>`
+    : sn === 'autumn' ? '<g fill="#e8933a"><ellipse cx="60" cy="328" rx="7" ry="3"/><ellipse cx="160" cy="330" rx="7" ry="3" fill="#c9572a"/><ellipse cx="190" cy="326" rx="6" ry="2.6" fill="#f2c14e"/></g>'
+      : '<g fill="#e2574c"><circle cx="70" cy="90" r="5"/><circle cx="140" cy="70" r="5"/><circle cx="170" cy="120" r="5"/><circle cx="104" cy="110" r="5"/></g>'}`}
   <path d="M158 136 v26" stroke="#6b4a32" stroke-width="1.8"/>
-  <path d="M142 162 h32 l-4 26 h-24 Z" fill="#f4ead6" ${S}/><path d="M138 162 l20 -12 l20 12 Z" fill="#c0504d" ${S}/><path d="M146 176 h24" stroke="#c9a44a" stroke-width="4"/>
+  <path d="M142 162 h32 l-4 26 h-24 Z" fill="#f4ead6" ${S}/><path d="M138 162 l20 -12 l20 12 Z" fill="#c0504d" ${S}/>${sn === 'winter' ? '<path d="M138 162 l20 -12 l20 12 l-3 1.6 l-17 -10 l-17 10 Z" fill="#fbfdff"/>' : ''}<path d="M146 176 h24" stroke="#c9a44a" stroke-width="4"/>
   <g class="bird b1"><path d="M136 156 c0 -8 12 -10 16 -2 l6 -2 l-4 5 c0 6 -8 8 -14 6 Z" fill="#4f8fd6" stroke="#2f5f9f" stroke-width="1"/><circle cx="146" cy="152" r="1.3" fill="#111"/><path d="M152 154 l5 0" stroke="#f2a541" stroke-width="2"/></g>
-  <g class="bird b2"><path d="M60 64 c0 -8 12 -10 16 -2 l6 -2 l-4 5 c0 6 -8 8 -14 6 Z" fill="#e86f5c" stroke="#a5402f" stroke-width="1"/><circle cx="70" cy="60" r="1.3" fill="#111"/><path d="M76 62 l5 0" stroke="#f2a541" stroke-width="2"/></g>`);
+  <g class="bird b2"><path d="M60 64 c0 -8 12 -10 16 -2 l6 -2 l-4 5 c0 6 -8 8 -14 6 Z" fill="#e86f5c" stroke="#a5402f" stroke-width="1"/><circle cx="70" cy="60" r="1.3" fill="#111"/><path d="M76 62 l5 0" stroke="#f2a541" stroke-width="2"/></g>`); } };
 
-export const FLOWER_BED = paint('0 0 230 90', (g) => `
+export const FLOWER_BED = { toString: () => { const sn = season(); return paint('0 0 230 90', (g) => `
   <defs>${LG(g('s'), [[0, '#8a5a3a'], [1, '#5f3a22']])}</defs>
   <path d="M6 70 Q115 46 224 70 L220 86 H10 Z" fill="url(#${g('s')})" ${S}/>
-  ${Array.from({ length: 9 }, (_, i) => { const x = 20 + i * 24, h = 26 + ((i * 37) % 22); const c = ['#e86f8c', '#f2c14e', '#9a6ad0', '#f08a3c', '#fff'][i % 5]; return `<path d="M${x} 70 V${70 - h}" stroke="#4d8a4a" stroke-width="3"/><path d="M${x} ${70 - h * 0.5} q-8 -4 -10 -10 q8 0 10 8" fill="#5fa35a"/><g fill="${c}"><circle cx="${x - 5}" cy="${70 - h}" r="5"/><circle cx="${x + 5}" cy="${70 - h}" r="5"/><circle cx="${x}" cy="${65 - h}" r="5"/><circle cx="${x}" cy="${75 - h}" r="5"/></g><circle cx="${x}" cy="${70 - h}" r="3.5" fill="#f6d77a"/>`; }).join('')}
-  <g class="butterfly"><path d="M150 18 c-8 -10 -16 -2 -10 4 c-6 6 2 12 10 2 c8 10 16 4 10 -2 c6 -6 -2 -14 -10 -4 Z" fill="#f2a541" stroke="#a5652a" stroke-width="1"/></g>`);
+  ${sn === 'winter' ? '<path d="M8 70 Q30 56 56 64 Q84 52 116 62 Q150 50 180 62 Q204 54 222 68 L220 74 H10 Z" fill="#fbfdff" stroke="#dbe6ee" stroke-width="1.5"/><g fill="#fbfdff" stroke="#9ab7a0" stroke-width="1"><path d="M70 60 q-2 -10 2 -14 q4 4 -2 14 Z"/><path d="M150 56 q-2 -10 2 -14 q4 4 -2 14 Z"/></g><path d="M72 60 v-14 M152 56 v-14" stroke="#4d8a4a" stroke-width="2"/>' : ''}
+  ${Array.from({ length: sn === 'winter' ? 0 : 9 }, (_, i) => { const x = 20 + i * 24, h = 26 + ((i * 37) % 22); const c = (sn === 'autumn' ? ['#e8873a', '#f2c14e', '#c0392b', '#b5651d', '#f6d77a'] : ['#e86f8c', '#f2c14e', '#9a6ad0', '#f08a3c', '#fff'])[i % 5]; return `<path d="M${x} 70 V${70 - h}" stroke="#4d8a4a" stroke-width="3"/><path d="M${x} ${70 - h * 0.5} q-8 -4 -10 -10 q8 0 10 8" fill="#5fa35a"/><g fill="${c}"><circle cx="${x - 5}" cy="${70 - h}" r="5"/><circle cx="${x + 5}" cy="${70 - h}" r="5"/><circle cx="${x}" cy="${65 - h}" r="5"/><circle cx="${x}" cy="${75 - h}" r="5"/></g><circle cx="${x}" cy="${70 - h}" r="3.5" fill="#f6d77a"/>`; }).join('')}
+  ${sn === 'winter' || sn === 'autumn' ? '' : `<g class="butterfly"><path d="M150 18 c-8 -10 -16 -2 -10 4 c-6 6 2 12 10 2 c8 10 16 4 10 -2 c6 -6 -2 -14 -10 -4 Z" fill="#f2a541" stroke="#a5652a" stroke-width="1"/></g>`}`); } };
 
 export const BIRDBATH = paint('0 0 100 130', (g) => `
   <defs>${LG(g('s'), [[0, '#e3ddd2'], [1, '#b9b1a3']], 1, 0)}${SHADOW(g('sh'))}</defs>

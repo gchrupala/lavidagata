@@ -13,6 +13,7 @@ import { save, notify, track, capacity, adoptCat } from './state.js';
 import { $, every, later, onCleanup, burst, modal, closeModal, toast, confetti, sceneEl } from './ui.js';
 import { chance, clamp, rand, randInt, pick, pickWeighted, euro, escapeHtml as h } from './util.js';
 import { t, catP, sx } from './i18n.js';
+import { season, weather, weatherHTML } from './season.js';
 
 let S, go, carryHome, refresh;
 const HEART = `<span class="fx-heart">${ICONS.heart}</span>`;
@@ -122,6 +123,7 @@ function drawLake() {
           <div class="lc-busy">${act === 'boat' ? catSVG(cat, 'sleep', 'lk') : catWalkSVG(cat, 'lk')}</div><div class="lc-look">${catSVG(cat, 'calm', 'lk')}</div>
         </div>` : ''}
       <div class="lk-rain"></div>
+      ${weatherHTML()}
       ${tod === 'dusk' ? `<div class="lk-fireflies">${Array.from({ length: 14 }, () => `<i style="left:${rand(4, 96).toFixed(1)}%;top:${rand(30, 80).toFixed(1)}%;animation-delay:${rand(-6, 0).toFixed(2)}s"></i>`).join('')}</div>` : ''}
       <div class="lake-sign">${BUILDINGS.lake}<span>${t('Lake')}</span></div>
     </div>
@@ -179,10 +181,10 @@ function fishJump() {
 const LIFE = {
   heron: { w: 2, run: () => addLife('lk-heron', HERON, 12000, 'heron') },
   ducklings: { w: 3, run: () => addLife('lk-ducklings', `<i class="mum">${DUCK}</i>${[0, 1, 2].map((i) => `<i class="kid k${i}">${DUCKLING}</i>`).join('')}`, 17000, 'ducklings') },
-  dragonfly: { w: 3, run: () => { addLife('lk-dragonfly a', DRAGONFLY, 7000); later(500, () => addLife('lk-dragonfly b', DRAGONFLY, 7000)); } },
+  dragonfly: { w: 3, warm: true, run: () => { addLife('lk-dragonfly a', DRAGONFLY, 7000); later(500, () => addLife('lk-dragonfly b', DRAGONFLY, 7000)); } },
   boat: { w: 2, run: () => fisherBoat() },
-  turtle: { w: 2, run: () => addLife('lk-turtle', TURTLE, 11000, 'turtle') },
-  butterflies: { w: 2, day: true, run: () => addLife('lk-butterflies', ['#f6a5c0', '#9ad0f5', '#f8d36a'].map((c, i) => `<i class="b${i}">${BUTTERFLY(c)}</i>`).join(''), 10000) },
+  turtle: { w: 2, warm: true, run: () => addLife('lk-turtle', TURTLE, 11000, 'turtle') },
+  butterflies: { w: 2, day: true, warm: true, run: () => addLife('lk-butterflies', ['#f6a5c0', '#9ad0f5', '#f8d36a'].map((c, i) => `<i class="b${i}">${BUTTERFLY(c)}</i>`).join(''), 10000) },
   swan: { w: 2, run: () => addLife('lk-swan', SWAN, 20000, 'swan') },
   kingfisher: { w: 2, day: true, run: () => kingfisher() },
   fish: { w: 3, run: () => fishJump() },
@@ -205,7 +207,9 @@ function kingfisher() {
 
 function startLife(tod, rescuing) {
   let lastKind = null;
-  const kinds = Object.entries(LIFE).filter(([, v]) => !(v.day && tod === 'dusk') && !(v.calm && rescuing));
+  const winter = season() === 'winter';
+  // No dragonflies, turtles or butterflies in winter.
+  const kinds = Object.entries(LIFE).filter(([, v]) => !(v.day && tod === 'dusk') && !(v.calm && rescuing) && !(v.warm && winter));
   const next = () => {
     if (!alive(scene)) return;
     const choices = kinds.filter(([k]) => k !== lastKind).map(([k, v]) => [k, v.w]);
@@ -215,16 +219,23 @@ function startLife(tod, rescuing) {
   };
   later(1200, next);
   every(5200, () => { if (chance(0.5)) fishJump(); });
-  // Now and then a summer shower, and then a rainbow.
-  if (tod !== 'dusk' && chance(0.18)) {
+  // On a clear day, now and then a shower and then a rainbow; in winter a snow flurry.
+  // (On a day of rain or snow it rains or snows all the time: see weatherHTML.)
+  if (tod !== 'dusk' && weather() === 'clear' && chance(0.18)) {
     later(rand(8000, 20000), () => {
       if (!alive(scene)) return;
       scene.classList.add('raining');
-      if (!mode && !S.cats.some((c) => c.away)) msg(t('A summer shower! The ducks don\'t mind at all.'));
+      const quiet = () => !mode && !S.cats.some((c) => c.away);
+      const sn = season();
+      if (quiet()) msg(winter ? t('It is snowing! The ducks fluff up their feathers.') : sn === 'summer' ? t('A summer shower! The ducks don\'t mind at all.') : t('A rain shower! The ducks don\'t mind at all.'));
       later(9000, () => {
         scene.classList.remove('raining');
+        if (winter) {
+          if (quiet()) msg(t('The snow stopped. Everything sparkles.'));
+          return;
+        }
         $('.lk-rainbow', scene)?.classList.add('show');
-        if (!mode && !S.cats.some((c) => c.away)) msg(t('The rain stopped, and look: a rainbow over the lake!'));
+        if (quiet()) msg(t('The rain stopped, and look: a rainbow over the lake!'));
         later(12000, () => $('.lk-rainbow', scene)?.classList.remove('show'));
       });
     });
@@ -307,12 +318,22 @@ const INTRO = {
   dusk: 'It is getting dark. Fireflies blink over the reeds and the frogs are singing.',
 };
 
+// The first line follows the weather and the season too.
+function introText(tod) {
+  const wx = weather(), winter = season() === 'winter';
+  if (tod === 'dusk') return winter ? 'It is getting dark. The snow glows blue and the ducks tuck their heads under their wings.' : INTRO.dusk;
+  if (wx === 'rain') return 'Rain patters on the lake. The ducks don\'t mind at all, and now and then a fish jumps.';
+  if (wx === 'snow') return 'Snow falls softly on the lake. Ducks paddle by, and now and then a fish jumps.';
+  if (winter && tod === 'day') return 'The lake sparkles in the winter sun. Ducks paddle by, and now and then a fish jumps.';
+  return INTRO[tod];
+}
+
 function calmPanel(panel, tod) {
   const sos = S.lake.sos;
   panel.innerHTML = `
     ${sos ? `<div class="alert sos-alert"><span><b>${t('SOS!')}</b> ${t(STORIES[sos.story].line)}</span>
       <span class="sos-btns"><button class="btn small ghost" id="lk-letter">${t('Read the letter')}</button><button class="btn small primary" id="lk-row-go">${t('Row to the island')}</button></span></div>` : ''}
-    <p>${t(INTRO[tod])} ${t('None of your cats is here, so the lake is all yours.')}</p>
+    <p>${t(introText(tod))} ${t('None of your cats is here, so the lake is all yours.')}</p>
     <div class="lake-acts">
       <button class="btn" data-lk="stone">${STONE}<span>${t('Skip stones')}</span></button>
       <button class="btn" data-lk="fish">${BOBBER}<span>${t('Go fishing')}</span></button>

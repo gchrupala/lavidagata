@@ -14,6 +14,7 @@ import { newState, load, save, clearSave, notify, willing, startWeek, missionDef
 import { $, sceneEl, modalRoot, modal, closeModal, toast, systemNotify, every, later, runCleanup, onCleanup, burst, wait, confetti } from './ui.js';
 import { trainTrick, playSession, strokeSession, medicineGame, vetTool, vetTreat } from './minigames.js';
 import { renderLake } from './lake.js';
+import { applySeason, weatherHTML, season } from './season.js';
 import { t, catP, sx, plural, pn, getLang, setLang, LANGS, applyStatic } from './i18n.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand, randInt } from './util.js';
 
@@ -150,6 +151,7 @@ function go(name) {
   save(S);
   sceneEl.className = `scene scene-${name}`;
   sceneEl.innerHTML = '';
+  applySeason();
   SCENES[name]();
   updateChrome();
   sceneEl.scrollTop = 0;
@@ -633,7 +635,9 @@ function renderMap() {
         ${['#f6b8ca', '#ffd166', '#9fd3f0'].map((c, i) => `<i class="mb-bf mb-bf${i + 1}">${MAP_ART.butterfly(c)}</i>`).join('')}
         <i class="mb-birds">${MAP_ART.birds}</i>
         <i class="mb-balloon" data-poke="balloon"><b>${MAP_ART.balloon}</b></i>
+        ${season() === 'winter' ? `<i class="mb-snowman" data-poke="snowman">${MAP_ART.snowman}</i>` : ''}
       </div>
+      ${weatherHTML()}
       <h2 class="map-title">${t('Where to?')}</h2>
       ${places.map(([k, label]) => {
         const lock = lockReason(k);
@@ -657,7 +661,7 @@ function renderMap() {
 }
 
 // The little things on the map react when you tap them.
-const MAP_POKES = { cat: ['Meow!', 'Prrr…', 'Mrrr?'], car: ['Beep beep!'], balloon: ['Hello down there!'], mill: ['Whoosh!'], swings: ['Wheee!'] };
+const MAP_POKES = { cat: ['Meow!', 'Prrr…', 'Mrrr?'], car: ['Beep beep!'], balloon: ['Hello down there!'], mill: ['Whoosh!'], swings: ['Wheee!'], snowman: ['Brrr!', 'Let it snow!'] };
 function pokeMap(mapEl, el) {
   if (el.classList.contains('poked')) return;
   const kind = el.dataset.poke;
@@ -1178,7 +1182,8 @@ const ROOM_HTML = {
       ${obj('sun', 'o-patio', PATIO)}
       ${obj('flowers', 'o-flowers', FLOWER_BED)}
       ${obj('swing', 'o-swing', FURNITURE['furn-swing']())}
-      ${obj('gate', 'o-gate', GATE)}`,
+      ${obj('gate', 'o-gate', GATE)}
+      ${weatherHTML(0.6)}`,
   playroom: () => `
       <div class="rm-wall"></div><div class="rm-floor"></div>
       <div class="deco d-bunting">${BUNTING}</div>
@@ -2491,7 +2496,11 @@ const ACTIONS = {
     cat.health = clamp(cat.health + 3, 0, 100);
     track(S, 'walks');
     afterAction();
-    const event = pick([
+    const event = pick(season() === 'winter' ? [
+      ['bird', '{n} spotted a bird and made funny chattering noises.'],
+      ['snow', '{n} tried to catch snowflakes!'],
+      ['snow', '{n} left little paw prints in the snow.'],
+    ] : [
       ['butterfly', '{n} chased a butterfly!'],
       ['bird', '{n} spotted a bird and made funny chattering noises.'],
       ['flower', '{n} stopped to sniff every flower.'],
@@ -2502,6 +2511,7 @@ const ACTIONS = {
         <div class="wtree t1">${TREE(0)}</div><div class="wtree t2">${TREE(1)}</div><div class="wtree t3">${TREE(0)}</div>
         <div class="path"></div><div class="walk-flowers"></div>
         <div class="critter"></div>
+        ${weatherHTML(0.5)}
         <div class="walkers"><div class="walker-person">${ownerSVG(S.owner, 'leash')}</div><div class="leash"></div><div class="walker-cat">${catWalkSVG(cat, 'w')}</div></div>
       </div>
       <p class="center">${t(event[1], catP(cat))} ${cat.personality === 'brave' || cat.personality === 'curious' ? t('{n} loved exploring.', catP(cat)) : t('{n} enjoyed the fresh air.', catP(cat))}</p>
