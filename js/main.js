@@ -758,15 +758,57 @@ function renderVet() {
   examStage(cat, panel, greet);
 }
 
+// Things that can happen at a check-up, so no two visits are quite the same.
+// tool: the checks that bring it up; without one it happens at a random moment.
+const VET_EVENTS = {
+  chip: { kind: 'treat', say: 'Every cat should have a microchip: a tiny chip under the skin, as small as a grain of rice. If {n} ever gets lost, any vet can read it and call you.', treat: { kind: 'tap', tool: 'syringe', target: 'back', taps: 1, verb: 'Put in the microchip' }, done: 'Done! Now {n} can always find the way back to you.', report: 'Microchip put in' },
+  vaccine: { kind: 'treat', say: 'Time for the yearly vaccine against cat flu. One tiny prick, and {n} is protected.', treat: { kind: 'tap', tool: 'syringe', target: 'back', taps: 1, verb: 'Give the vaccine' }, done: 'Ouch… but so brave! {n} gets a treat from Dr. Vet\'s jar.', report: 'Vaccine against cat flu' },
+  claws: { kind: 'treat', tool: ['hands'], say: 'Look at these claws, far too long! They catch in the carpet. Let\'s trim them, just the tips.', treat: { kind: 'tap', tool: 'clipper', target: 'paw', taps: 4, verb: 'Trim the claws' }, done: 'Snip, snip! Nice short claws. Your sofa says thank you.', report: 'Claws trimmed' },
+  tick: { kind: 'treat', tool: ['comb', 'hands'], say: 'Wait… there is a tick behind the ear! Let\'s pull it out with the tweezers, slowly and gently.', treat: { kind: 'tap', tool: 'tweezers', target: 'ear', taps: 2, verb: 'Pull out the tick' }, done: 'Got it, the whole tick! Check {n}\'s fur after walks outside.', report: 'A tick removed' },
+  wax: { kind: 'treat', tool: ['otoscope'], say: 'Hmm, lots of wax in this ear. Let\'s give it a clean.', treat: { kind: 'tap', tool: 'swab', target: 'ear', taps: 3, verb: 'Clean the ear' }, done: 'Squeaky clean! {n} can hear every mouse in town now.', report: 'Ears cleaned' },
+  teeth: { kind: 'treat', tool: ['light'], say: 'Open wide… there is some tartar on the back teeth. Let\'s brush them with special cat toothpaste. It tastes of chicken!', treat: { kind: 'tap', tool: 'toothbrush', target: 'mouth', taps: 3, verb: 'Brush the teeth' }, done: 'Sparkling teeth! Crunchy food and dental treats help keep them clean.', report: 'Teeth brushed' },
+  purr: { kind: 'purr', tool: ['stetho'] },
+  run: { kind: 'run' },
+  dog: { kind: 'dog' },
+  hairball: { kind: 'line', anim: 'coughing', say: 'Hurk… hurk… {n} coughs up a hairball, right on the table! Nothing to worry about, but brush {n} a little more often.', report: 'A hairball: brush more often' },
+  sneeze: { kind: 'line', anim: 'sneezing', say: 'Achoo! {n} sneezes right on Dr. Vet\'s glasses. Just a bit of dust, nothing to worry about.', report: null },
+  tooth: { kind: 'line', kitten: true, say: 'Look, a wobbly milk tooth… plop! It fell out. A big new tooth will grow in its place.', report: 'A milk tooth fell out' },
+};
+const HIDES = { under: 'under the table', vet: 'behind Dr. Vet', shelf: 'on the shelf' };
+
+function pickVetEvent(cat) {
+  // For testing: ?vetevent=run (or any other event) makes it happen at every check-up.
+  const forced = new URLSearchParams(location.search).get('vetevent');
+  if (VET_EVENTS[forced]) return forced;
+  if (!cat.chip) return 'chip';
+  if (!chance(0.75)) return null;
+  return pick(Object.keys(VET_EVENTS).filter((k) => k !== 'chip' && k !== cat.lastVetEvent
+    && (!VET_EVENTS[k].kitten || cat.ageYears === 0)
+    && (k !== 'vaccine' || !cat.vaccineDay || S.day - cat.vaccineDay >= 30)));
+}
+const catWeight = (cat) => (4.5 * cat.size ** 3).toLocaleString(getLang() === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
 function examStage(cat, panel, greet) {
   const used = new Set();
   const findings = [];
+  const extras = [];
+  const evKey = cat.sick ? null : pickVetEvent(cat);
+  const ev = evKey && VET_EVENTS[evKey];
+  const evAt = randInt(1, CHECKUP_TOOLS - 1);
+  let evDone = !ev;
   let busy = false;
   const draw = (speech) => {
     panel.innerHTML = `<p class="speech">${speech}</p>
       <div class="tool-tray">${Object.entries(VET_TOOLS).map(([k, tool]) => `<button class="tool ${used.has(k) ? 'used' : ''}" data-tool="${k}" ${busy ? 'disabled' : ''}>${TOOLS[k]}<span>${t(tool.verb)}</span></button>`).join('')}</div>
-      <ul class="findings">${findings.map((f) => `<li class="${f.bad ? 'bad' : ''}">${f.bad ? '⚠️' : '✓'} ${h(t(f.text, catP(cat)))}</li>`).join('')}</ul>
+      <ul class="findings">${findings.map((f) => `<li class="${f.bad ? 'bad' : f.note ? 'note' : ''}">${f.bad ? '⚠️' : f.note ? '★' : '✓'} ${h(t(f.text, catP(cat)))}</li>`).join('')}</ul>
       ${cat.sick ? '' : `<p class="small muted">${t('{done}/{total} checks done', { done: used.size, total: CHECKUP_TOOLS })}</p>`}`;
+  };
+  const happen = async () => {
+    evDone = true;
+    busy = true;
+    const note = await vetEvent(cat, evKey, panel);
+    busy = false;
+    if (note) { findings.push({ text: note, note: true }); extras.push(note); }
   };
   draw(greet);
   panel.onclick = async (e) => {
@@ -793,9 +835,104 @@ function examStage(cat, panel, greet) {
       return;
     }
     findings.push({ text: VET_TOOLS[k].normal, bad: false });
-    if (!cat.sick && used.size >= CHECKUP_TOOLS) { panel.onclick = null; return checkupReport(cat, panel, findings); }
+    const last = !cat.sick && used.size >= CHECKUP_TOOLS;
+    if (!evDone && (ev.tool ? ev.tool.includes(k) : used.size === evAt)) {
+      await happen();
+      if (!catEl.isConnected) return;
+      if (!last) return draw(`${t(VET_TOOLS[k].normal)} ${t('Now, where were we? Next check!')}`);
+    }
+    if (last) {
+      if (!evDone) { await happen(); if (!catEl.isConnected) return; }
+      panel.onclick = null;
+      return checkupReport(cat, panel, findings, extras);
+    }
     draw(cat.sick ? `${t(VET_TOOLS[k].normal)} ${t("Hmm, that's not it. Try another tool. ({n} {hint}.)", catP(cat, { hint: t(ill.hint, catP(cat)) }))}` : `${t(VET_TOOLS[k].normal)} ${t('Next check?')}`);
   };
+}
+
+// A bubble in the vet picture, for barks, purrs and splashes.
+function vetBubble(text, cls) {
+  const b = document.createElement('div');
+  b.className = `vet-bubble ${cls}`;
+  b.textContent = text;
+  $('.vet-stage')?.appendChild(b);
+  return b;
+}
+const clickOnce = (el) => new Promise((r) => { el.addEventListener('click', r, { once: true }); });
+
+// Plays one check-up event; returns a line for the report, or null.
+async function vetEvent(cat, key, panel) {
+  const ev = VET_EVENTS[key];
+  const P = catP(cat);
+  const catEl = $('.exam-cat');
+  const speech = (html, extra = '') => { panel.innerHTML = `<p class="speech">${html}</p>${extra}`; };
+  const goOn = async (html) => { speech(html, `<div class="row-end"><button class="btn primary" id="ev-ok">${t('Go on')}</button></div>`); await clickOnce($('#ev-ok')); };
+  cat.lastVetEvent = key;
+  if (ev.kind === 'treat') {
+    speech(t(ev.say, P), '<p class="treat-msg"></p>');
+    await vetTreat(catEl, cat, ev.treat, panel.querySelector('.treat-msg'));
+    if (!catEl.isConnected) return null;
+    if (key === 'vaccine' || key === 'chip') { catEl.innerHTML = catSVG(cat, 'hiss', 'v'); await wait(700); }
+    catEl.innerHTML = catSVG(cat, 'happy', 'v');
+    burst(catEl, catEl.clientWidth / 2, 20, HEART, 'heart', 2);
+    if (key === 'vaccine') cat.vaccineDay = S.day;
+    if (key === 'chip') cat.chip = `${randInt(100, 999)} ${randInt(100, 999)} ${randInt(100, 999)}`;
+    save(S);
+    await goOn(t(ev.done, P));
+  } else if (ev.kind === 'line') {
+    if (ev.anim) catEl.classList.add(ev.anim);
+    await goOn(t(ev.say, P));
+    catEl.classList.remove(ev.anim);
+  } else if (ev.kind === 'purr') {
+    catEl.innerHTML = catSVG(cat, 'purr', 'v');
+    catEl.classList.add('purring');
+    const purr = vetBubble('Prrrrrrrr…', 'vb-purr');
+    speech(t("{n} is purring so loudly that Dr. Vet can't hear the heart! Vets have a trick for this: the sound of running water.", P),
+      `<div class="row-end"><button class="btn primary" id="ev-tap">${t('Turn on the tap')}</button></div>`);
+    await clickOnce($('#ev-tap'));
+    const splash = vetBubble(t('Splish, splash…'), 'vb-tap');
+    speech(t('The water runs… and the purring stops!'));
+    await wait(1200);
+    purr.remove();
+    catEl.classList.remove('purring');
+    catEl.innerHTML = catSVG(cat, 'calm', 'v');
+    await wait(800);
+    splash.remove();
+    await goOn(t('Thump, thump: the heart sounds fine. Vets really do this, and it works on most cats!'));
+    return t('A champion purrer', P);
+  } else if (ev.kind === 'run') {
+    const where = pick(Object.keys(HIDES));
+    catEl.classList.add('fled');
+    const hider = document.createElement('button');
+    hider.className = `vet-hider at-${where}`;
+    hider.style.setProperty('--s', cat.size);
+    hider.setAttribute('aria-label', t('Bring {n} back', P));
+    hider.innerHTML = catSVG(cat, 'calm', 'vh');
+    $('.vet-stage').appendChild(hider);
+    speech(t('Whoosh! {n} jumps off the table and hides. Where is {n}? Find {n} in the room and tap to bring {n} back.', P));
+    await clickOnce(hider);
+    hider.remove();
+    if (!catEl.isConnected) return null;
+    catEl.classList.remove('fled');
+    burst(catEl, catEl.clientWidth / 2, 20, HEART, 'heart', 2);
+    await goOn(t('Got you! {n} was hiding {where}. Back on the table you go.', { ...P, where: t(HIDES[where]) }));
+    return t('Tried to run away and hid {where}', { ...P, where: t(HIDES[where]) });
+  } else if (ev.kind === 'dog') {
+    const bark = vetBubble(t('Woof! Woof!'), 'vb-bark');
+    catEl.innerHTML = catSVG(cat, 'hiss', 'v');
+    catEl.classList.add('scared');
+    speech(t('Woof! Woof! A big dog barks in the waiting room, and {n} puffs up with fright. Stroke {n} gently to calm {n} down.', P), '<p class="treat-msg"></p>');
+    await vetTreat(catEl, cat, { kind: 'tap', tool: 'hands', target: 'back', taps: 3, verb: 'Stroke gently' }, panel.querySelector('.treat-msg'));
+    bark.remove();
+    if (!catEl.isConnected) return null;
+    catEl.classList.remove('scared');
+    catEl.innerHTML = catSVG(cat, 'purr', 'v');
+    burst(catEl, catEl.clientWidth / 2, 20, HEART, 'heart', 3);
+    await goOn(t('That is better. {n} feels safe with you.', P));
+    catEl.innerHTML = catSVG(cat, 'calm', 'v');
+    return t('Got a fright from a dog, but stayed calm with you', P);
+  }
+  return ev.report ? t(ev.report, P) : null;
 }
 
 async function treatStage(cat, panel, ill) {
@@ -834,7 +971,7 @@ function markVisited(cat) {
   if (S.phase === 'toVet') S.phase = 'toHome';
 }
 
-function checkupReport(cat, panel, findings) {
+function checkupReport(cat, panel, findings, extras = []) {
   const first = !cat.vetDone;
   markVisited(cat);
   cat.health = clamp(cat.health + 5, 0, 100);
@@ -851,6 +988,9 @@ function checkupReport(cat, panel, findings) {
       <li><span>${t('Scars')}</span><b>${cat.hidden.scars ? h(t(cat.hidden.scars)) : t('No scars')}</b></li>
       <li><span>${t('Likely to get sick?')}</span><b class="risk risk-${risk}">${t({ low: 'Unlikely (low risk)', medium: 'Sometimes (medium risk)', high: 'Likely (high risk)' }[risk])}</b></li>
       <li><span>${t('Today')}</span><b>${t('Healthy', catP(cat))}</b></li>
+      <li><span>${t('Weight')}</span><b>${t('{kg} kg', { kg: catWeight(cat) })}</b></li>
+      ${extras.length ? `<li><span>${t('Also today')}</span><b>${extras.map((x) => h(x)).join('<br>')}</b></li>` : ''}
+      ${cat.chip ? `<li><span>${t('Microchip')}</span><b>${cat.chip}</b></li>` : ''}
       <li><span>${t('Come back')}</span><b>${t('Day {day} (every {count} days)', { day: cat.nextVetDay, count: RULES.vetInterval })}</b></li>
     </ul>
     ${first ? `<p class="speech small">${t("Here is a note with {n}'s allergies. Keep it in mind when you buy food. If {n} gets sick, come straight here.", catP(cat))}</p>` : ''}

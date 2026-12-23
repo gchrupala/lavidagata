@@ -883,6 +883,10 @@ export const TOOLS = {
   drops: svg('0 0 60 60', `<rect x="20" y="24" width="20" height="30" rx="5" fill="#bfe0f5" stroke="${O}" stroke-width="1.5"/><rect x="22" y="34" width="16" height="12" rx="2" fill="#fff"/><path d="M26 40 h8 M30 36 v8" stroke="#e05a5a" stroke-width="2"/><path d="M24 24 v-6 h12 v6" fill="#f2f2f2" stroke="${O}" stroke-width="1.5"/><path d="M28 18 l2 -12 l2 12 Z" fill="#9aa3ad"/>`),
   bandage: svg('0 0 60 60', `<ellipse cx="22" cy="30" rx="14" ry="18" fill="#fbfbf8" stroke="#c9c2b6" stroke-width="2"/><ellipse cx="22" cy="30" rx="5" ry="7" fill="#e6dfd2"/><path d="M22 12 H54 V48 H22" fill="#fbfbf8" stroke="#c9c2b6" stroke-width="2"/><path d="M30 22 h18 M30 30 h18 M30 38 h18" stroke="#e6dfd2" stroke-width="2"/>`),
   syringe: svg('0 0 60 60', `<g transform="rotate(-40 30 30)"><rect x="14" y="24" width="28" height="12" rx="2" fill="#eaf6fb" stroke="${O}" stroke-width="1.5"/><rect x="16" y="26" width="16" height="8" fill="#9ad083"/><path d="M42 30 h12" stroke="#9aa3ad" stroke-width="2"/><path d="M14 30 h-8 M6 24 v12" stroke="#7d8c99" stroke-width="3" stroke-linecap="round"/></g>`),
+  clipper: svg('0 0 60 60', `<path d="M10 50 L38 20" stroke="#e8708a" stroke-width="7" stroke-linecap="round"/><path d="M18 54 L42 26" stroke="#c0504d" stroke-width="7" stroke-linecap="round"/><path d="M36 22 L50 8 L54 14 L42 28 Z" fill="#c0c6cc" stroke="${O}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="40" cy="24" r="3" fill="#7a828a"/>`),
+  tweezers: svg('0 0 60 60', `<path d="M14 54 L44 10 M20 56 L46 14" stroke="#9aa3ad" stroke-width="3.6" stroke-linecap="round"/><path d="M14 54 Q12 58 20 56" stroke="#9aa3ad" stroke-width="3.6" fill="none"/><path d="M44 10 l2 4" stroke="#5a636c" stroke-width="2"/>`),
+  toothbrush: svg('0 0 60 60', `<g transform="rotate(-40 30 30)"><rect x="4" y="27" width="34" height="7" rx="3.5" fill="#4f8fd6" stroke="${O}" stroke-width="1.2"/><rect x="36" y="25" width="18" height="10" rx="2" fill="#fff" stroke="${O}" stroke-width="1.2"/><path d="M39 25 v-6 M43 25 v-6 M47 25 v-6 M51 25 v-6" stroke="#9fd3f0" stroke-width="2.4" stroke-linecap="round"/></g>`),
+  swab: svg('0 0 60 60', `<path d="M12 50 L46 14" stroke="#f4f1ea" stroke-width="3.6" stroke-linecap="round"/><path d="M12 50 L46 14" stroke="${O}" stroke-width=".8" opacity=".5"/><ellipse cx="47" cy="13" rx="6" ry="4" transform="rotate(-45 47 13)" fill="#fff" stroke="#c9c2b6" stroke-width="1.2"/><ellipse cx="11" cy="51" rx="6" ry="4" transform="rotate(-45 11 51)" fill="#fff" stroke="#c9c2b6" stroke-width="1.2"/>`),
   sponge: svg('0 0 60 60', `<rect x="10" y="20" width="40" height="26" rx="8" fill="#f6d55c" stroke="#c9a52a" stroke-width="2"/><g fill="#e0b93a"><circle cx="20" cy="30" r="2.5"/><circle cx="32" cy="36" r="2"/><circle cx="40" cy="28" r="2.5"/></g><g fill="#fff" stroke="#bfe0f5"><circle cx="14" cy="16" r="5"/><circle cx="24" cy="12" r="4"/><circle cx="44" cy="14" r="4.5"/></g>`),
 };
 
@@ -1352,8 +1356,9 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       return `<g transform="translate(${hx} ${hy}) rotate(${turn}) scale(${pose === 'wave' ? 1 : 1.25})">${holdArt}</g><circle cx="${hx}" cy="${hy}" r="4" ${sk}/>`;
     })() : '';
     const left = pose === 'sneak' ? [28, 50, 58, 66] : [28, 50, 22, 80];
+    // Sneaking leans the whole body forward. Things on your back go behind the legs too, so a cape never covers them.
+    const lean = (part) => (pose === 'sneak' ? `<g transform="rotate(14 38 96) translate(0 8)">${part}</g>` : part);
     const body = `
-      ${back}
       ${hood}
       <g fill="${hairBackFill}">${hair.back || ''}</g>
       ${arm(...left)}
@@ -1370,8 +1375,9 @@ export function ownerSVG(look, pose = 'stand', view = 'full') {
       ${arm(...right)}${held}`;
     return `<defs>${RG(g('skin'), [[0, mix(skin, 0.12)], [1, skin]], 0.42, 0.38, 0.62)}${LG(g('top'), [[0, top], [1, mix(top, -0.1)]])}${LG(g('hair'), [[0, mix(hc, 0.18)], [1, mix(hc, -0.06)]])}${pat}${legPats}${SHADOW(g('sh'))}</defs>
       ${view === 'full' ? shade(g('sh'), 40, 145, 22, 4) : ''}
+      ${lean(back)}
       ${legs}${garment}
-      ${pose === 'sneak' ? `<g transform="rotate(14 38 96) translate(0 8)">${body}</g>` : body}`;
+      ${lean(body)}`;
   });
 }
 
@@ -1760,6 +1766,54 @@ const CROISSANT = (cx, cy, s = 1) => `<g transform="translate(${cx} ${cy}) scale
   <path d="M-8 -6 q2 4 0 6 M0 -9 v7 M8 -6 q-2 4 0 6" stroke="#b8732e" stroke-width="1.2" fill="none"/></g>`;
 const PRETZEL = (cx, cy, s = 1) => `<g transform="translate(${cx} ${cy}) scale(${s})" fill="none" stroke-linecap="round"><path d="M-6 4 C-11 1 -10 -6 -4 -5 C0 -4 1 1 4 4 M6 4 C11 1 10 -6 4 -5 C0 -4 -1 1 -4 4" stroke="#8a5224" stroke-width="4.6"/><path d="M-6 4 C-11 1 -10 -6 -4 -5 C0 -4 1 1 4 4 M6 4 C11 1 10 -6 4 -5 C0 -4 -1 1 -4 4" stroke="#c07a36" stroke-width="3"/><g fill="#fff" stroke="none"><circle cx="-7" cy="-2" r=".7"/><circle cx="6" cy="-3" r=".7"/><circle cx="0" cy="2" r=".7"/></g></g>`;
 const FISH_COOKIE = (x, y, a = 0) => `<g transform="rotate(${a} ${x} ${y})"><path d="M${x - 9} ${y} q9 -8 16 0 l5 -4 v8 l-5 -4 q-7 8 -16 0 Z" fill="#e0a050" stroke="#9a5f2a" stroke-width="1"/><circle cx="${x - 4}" cy="${y - 1}" r="1.1" fill="#5a3a1a"/></g>`;
+
+// Things to sell in the bakery, one picture each.
+export const BAKES = {
+  loaf: svg('0 0 60 44', LOAF(30, 25, 25, 14)),
+  baguette: svg('0 0 60 44', BAGUETTE(4, 27, 52, -14)),
+  croissant: svg('0 0 60 44', `<path d="M5 34 C4 16 20 7 30 7 C40 7 56 16 55 34 C51 29 47 28 43 30 C40 23 35 21 30 21 C25 21 20 23 17 30 C13 28 9 29 5 34 Z" fill="#e0a050" stroke="#8a5224" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M17 30 C16 21 19 13 23 9 M30 21 V7 M43 30 C44 21 41 13 37 9" stroke="#b8732e" stroke-width="1.4" fill="none"/><path d="M22 15 q4 -3 8 -3" stroke="#f3d3a0" stroke-width="1.6" fill="none" stroke-linecap="round"/>`),
+  pretzel: svg('0 0 60 44', PRETZEL(30, 23, 2.4)),
+  cookie: svg('0 0 60 44', `<g transform="translate(30 22) scale(2.1) translate(-31 -22)">${FISH_COOKIE(30, 22)}</g>`),
+  doughnut: svg('0 0 60 44', `<ellipse cx="30" cy="24" rx="19" ry="16" fill="#d9a05a" stroke="#8a5224" stroke-width="1.2"/>
+    <path d="M13 21 Q14 9 30 8 Q46 9 47 21 Q44 27 40 24 Q36 29 31 25 Q25 30 21 25 Q16 28 13 21 Z" fill="#f28bb6" stroke="#c9577e" stroke-width="1"/>
+    <ellipse cx="30" cy="20" rx="6" ry="4.6" fill="#fbf3e6" stroke="#c9577e" stroke-width="1"/>
+    ${[[19, 15, '#f6d55c', 30], [24, 11, '#6fb3e8', -20], [37, 12, '#7cc47a', 40], [41, 18, '#fff', -30], [22, 22, '#fff', 10], [35, 24, '#f6d55c', -40]].map(([x, y, c, a]) => `<rect x="${x - 2}" y="${y - 0.8}" width="4" height="1.6" rx=".8" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`).join('')}`),
+};
+
+// A round cookie with icing dots in a ring, filled clockwise from the top.
+// dots: up to 6 colours ('' for an empty slot); slots: how many dot places to outline; bad: the index of a wrong dot.
+export const ICED_COOKIE = (dots = [], slots = 0, bad = -1) => svg('0 0 100 100', `
+  <circle cx="50" cy="52" r="44" fill="#b9793a" opacity=".35"/>
+  <circle cx="50" cy="50" r="44" fill="#dca35e" stroke="#9a5f2a" stroke-width="2"/>
+  <circle cx="50" cy="50" r="36" fill="none" stroke="#c98d4c" stroke-width="2" stroke-dasharray="3 5"/>
+  <g fill="#b9793a" opacity=".55"><circle cx="46" cy="47" r="1.6"/><circle cx="54" cy="50" r="1.4"/><circle cx="49" cy="55" r="1.5"/></g>
+  ${Array.from({ length: Math.max(slots, dots.length) }, (_, i) => {
+    const a = (-90 + i * 60) * Math.PI / 180, x = r1(50 + 25 * Math.cos(a)), y = r1(50 + 25 * Math.sin(a));
+    const c = dots[i];
+    if (!c) return `<circle cx="${x}" cy="${y}" r="9" fill="rgba(255,255,255,.18)" stroke="#9a5f2a" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>`;
+    return `<circle cx="${x}" cy="${y}" r="9.5" fill="${c}" stroke="rgba(60,35,20,.35)" stroke-width="1"/><ellipse cx="${x - 3}" cy="${y - 3.4}" rx="3" ry="2" fill="#fff" opacity=".55"/>
+      ${i === bad ? `<path d="M${x - 5} ${y - 5} l10 10 M${x + 5} ${y - 5} l-10 10" stroke="#b3261e" stroke-width="3" stroke-linecap="round"/>` : ''}`;
+  }).join('')}`);
+
+// A three-layer cake, built from the bottom up. layers: sponge colours; top: the decoration. Missing parts are outlined.
+export const CAKE_TOPS = ['cherries', 'berries', 'sprinkles', 'candles'];
+export const LAYER_CAKE = ({ layers = [], top = '' } = {}) => svg('0 0 120 122', `
+  <ellipse cx="60" cy="110" rx="50" ry="8" fill="#e9eef2" stroke="#b9c2cc" stroke-width="1.5"/>
+  ${[0, 1, 2].map((i) => {
+    const y = 84 - i * 22, c = layers[i];
+    if (!c) return `<rect x="22" y="${y}" width="76" height="22" rx="5" fill="rgba(255,255,255,.35)" stroke="#b9a58a" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+    return `<rect x="22" y="${y}" width="76" height="22" rx="5" fill="${c}" stroke="rgba(70,40,20,.4)" stroke-width="1.3"/>
+      <path d="M24 ${y + 1.5} h72" stroke="#fffaf0" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M26 ${y + 9} q6 4 12 0 q6 4 12 0 q6 4 12 0 q6 4 12 0 q6 4 12 0" stroke="rgba(255,255,255,.35)" stroke-width="1.5" fill="none"/>`;
+  }).join('')}
+  ${top ? `<path d="M20 42 Q20 36 30 36 H90 Q100 36 100 42 V44 Q96 50 92 44 Q88 52 82 44 Q76 50 70 44 Q64 52 58 44 Q52 50 46 44 Q40 52 34 44 Q28 50 24 44 Q20 48 20 44 Z" fill="#fffaf0" stroke="rgba(70,40,20,.3)" stroke-width="1.2"/>` : ''}
+  ${{
+    cherries: [38, 60, 82].map((x) => `<path d="M${x} 32 q2 -10 8 -14" stroke="#4f8a3a" stroke-width="1.6" fill="none"/><circle cx="${x}" cy="32" r="6.4" fill="#d42c3a" stroke="#8f1a24" stroke-width="1"/><circle cx="${x - 2}" cy="30" r="1.8" fill="#fff" opacity=".6"/>`).join(''),
+    berries: [36, 60, 84].map((x) => `<path d="M${x - 6} 28 Q${x} 44 ${x + 6} 28 Q${x} 24 ${x - 6} 28 Z" fill="#e8384a" stroke="#9e1f2c" stroke-width="1"/><path d="M${x - 5} 27 l5 -4 l5 4" fill="#4f9d3a" stroke="#2f6a2a" stroke-width=".8"/><g fill="#fbe9a0"><circle cx="${x - 2}" cy="31" r=".8"/><circle cx="${x + 2}" cy="33" r=".8"/><circle cx="${x}" cy="37" r=".8"/></g>`).join(''),
+    sprinkles: Array.from({ length: 16 }, (_, i) => { const x = 28 + (i * 37) % 64, y = 35 + (i * 5) % 7, c = ['#f28bb6', '#6fb3e8', '#f6d55c', '#7cc47a', '#a98ad6'][i % 5]; return `<rect x="${x}" y="${y}" width="5" height="2" rx="1" fill="${c}" transform="rotate(${(i * 47) % 180} ${x + 2.5} ${y + 1})"/>`; }).join(''),
+    candles: [40, 60, 80].map((x, i) => `<rect x="${x - 2.5}" y="18" width="5" height="20" rx="1.5" fill="${['#6fb3e8', '#f28bb6', '#f6d55c'][i]}" stroke="rgba(0,0,0,.2)" stroke-width=".8"/><path class="candle-flame" d="M${x} 16 q-4 -6 0 -12 q4 6 0 12" fill="#f6c94a" stroke="#f08a3c" stroke-width="1"/>`).join(''),
+  }[top] || (layers.length === 3 ? '<path d="M24 41 Q60 30 96 41" stroke="#b9a58a" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/>' : '')}`);
 
 export const OVEN = paint('0 0 260 220', (g) => `
   <defs>${LG(g('b'), [[0, '#d4774f'], [1, '#a9533a']])}${RG(g('f'), [[0, '#fff3b0'], [0.5, '#ffb347'], [1, '#c0392b']], 0.5, 0.9, 0.8)}

@@ -11,7 +11,7 @@ const VERSION = 3;
 // `meals` and `drinks` hold the meal times (indexes into MEALS) a cat was fed and given water.
 // `from` is the clock time the cat's day started (later for a cat adopted during the day).
 // The places around town: today's jobs, the stray in the park, the library cat and the garden beds.
-export const freshTown = () => ({ day: 0, shift: false, search: null, quiz: false, asked: [], read: [], stray: null, strayHere: false, strayPet: 0, strayDays: 0, strayNext: 0, libCat: null, beds: [null, null, null] });
+export const freshTown = () => ({ day: 0, shift: false, search: null, quiz: false, asked: [], read: [], stray: null, strayHere: false, strayPet: 0, strayDays: 0, strayNext: 0, libCat: null, beds: [null, null, null], heard: {}, gifts: [], chats: 0, job: null });
 export const freshDaily = (from = CLOCK.start) => ({ played: 0, meals: [], drinks: [], walked: false, lessons: 0, explored: [], medsGiven: false, catnip: false, escapeAt: null, escaped: false, from });
 
 // ---- the clock and meal times ---------------------------------------------
@@ -342,7 +342,8 @@ function catNight(s, cat) {
     const risk = { low: 0.03, medium: 0.07, high: 0.12 }[cat.hidden.sickRisk];
     const neglect = cat.health < 50 ? 0.1 : 0;
     if (chance(risk + neglect)) {
-      const id = pick(RANDOM_ILLNESSES);
+      // The vaccine from the vet keeps colds away for two months.
+      const id = pick(RANDOM_ILLNESSES.filter((x) => x !== 'cold' || !cat.vaccineDay || s.day - cat.vaccineDay > 60));
       makeSick(s, cat, id);
       const msg = t('{n} seems unwell: {n} {hint}. Take {n} to the vet.', p({ hint: t(ILLNESSES[id].hint, p()) }));
       msgs.push(msg); notify(s, msg, 'sick');

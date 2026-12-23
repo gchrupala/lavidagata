@@ -308,7 +308,7 @@ export const MISSIONS = [
   { id: 'fish2',   text: 'Catch 2 fish at the lake',                metric: 'fish',      target: 2 },
   { id: 'finds3',  text: 'Find 3 treasures on the lake shore',      metric: 'treasures', target: 3 },
   { id: 'skip5',   text: 'Make a stone skip 5 times or more',       metric: 'bigSkips',  target: 1 },
-  { id: 'bake8',   text: 'Bake 8 golden rolls at the bakery',       metric: 'golden',    target: 8 },
+  { id: 'baker3',  text: 'Help the baker 3 times',                  metric: 'shifts',    target: 3 },
   { id: 'quiz5',   text: 'Answer 5 questions right in the library quiz', metric: 'quiz', target: 5 },
   { id: 'harvest2', text: 'Harvest 2 garden beds at the allotment', metric: 'harvests', target: 2 },
   { id: 'coins2',  text: 'Find 2 lost coins in the park',           metric: 'coins',     target: 2 },
