@@ -69,7 +69,27 @@ const CATCHES = [
 ];
 const FISH_PER_DAY = 5;
 
-const FISHER = { hair: 'short', hairColor: '#8a8a86', skin: '#e8b48c', face: 'grin', glasses: 'none', topStyle: 'tee', pattern: 'plain', top: '#5a8f4a', bottom: 'trousers', bottomColor: '#4a4a3a', shoes: 'boots', shoeColor: '#3b2f2a', hat: 'cap', accent: '#e0b040' };
+// Every fisherman who rows by looks a little different.
+function fisherLook() {
+  const hair = pick(['short', 'buzz', 'quiff', 'curly', 'afro', 'spiky', 'locs', 'sweep']);
+  return {
+    hair,
+    hairColor: pick(['#8a8a86', '#e8e6e3', '#c9c4bc', '#4a2e1f', '#1f1612', '#a8642e', '#6b4226', '#d8a25e']),
+    skin: pick(['#fde7d6', '#f2c9a4', '#e8b48c', '#d9a77c', '#c18a5e', '#a06b46', '#7a4e33', '#5b3a26']),
+    face: pick(['grin', 'plain', 'beard', 'beard', 'moustache', 'freckles', 'smirk', 'sleepy']),
+    glasses: pick(['none', 'none', 'none', 'round', 'square', 'sunglasses']),
+    topStyle: pick(['tee', 'long', 'sweater', 'raincoat', 'hoodie', 'jacket', 'shirt', 'vest', 'turtleneck']),
+    pattern: pick(['plain', 'plain', 'plain', 'stripes', 'checks']),
+    top: pick(['#5a8f4a', '#3a4f8f', '#f6c94a', '#c0504d', '#8b5a3c', '#2fb3a5', '#6a8f5c', '#3b3b3b', '#d9a93a']),
+    bottom: pick(['trousers', 'cargo', 'overalls', 'joggers', 'shorts']),
+    bottomColor: pick(['#4a4a3a', '#2f3a4a', '#4a6fa5', '#6a8f5c', '#8b5a3c']),
+    shoes: pick(['boots', 'wellies', 'wellies', 'sneakers']),
+    shoeColor: pick(['#3b2f2a', '#2f5a3a', '#f6c94a', '#3a4f8f']),
+    hat: pick(['cap', 'beanie', 'sunhat', 'cowboy', 'sailorhat', 'none', hair === 'buzz' ? 'beanie' : 'cap']),
+    neck: pick(['none', 'none', 'scarf', 'bandana']),
+    accent: pick(['#e0b040', '#e0453a', '#4f8fd6', '#5aae7a', '#f2a541']),
+  };
+}
 
 export function renderLake(ctx) {
   ({ S, go, carryHome } = ctx);
@@ -192,7 +212,9 @@ const LIFE = {
 };
 
 function fisherBoat(close = false) {
-  const el = addLife(`lk-fisher${close ? ' close' : ''}`, `<div class="fb-man">${ownerSVG(FISHER)}</div><div class="fb-rod"></div><div class="fb-boat">${BOAT}</div>`, close ? 9000 : 26000, 'fisher');
+  const look = fisherLook();
+  const el = addLife(`lk-fisher${close ? ' close' : ''}`, `<div class="fb-man">${ownerSVG(look)}</div><div class="fb-rod"></div><div class="fb-boat">${BOAT}</div>`, close ? 9000 : 26000, 'fisher');
+  if (el) el.look = look;
   return el;
 }
 
@@ -279,8 +301,9 @@ function onTap(e) {
 
 function fisherGift(el) {
   const man = el.querySelector('.fb-man');
-  man.innerHTML = ownerSVG(FISHER, 'wave');
-  later(1500, () => { if (alive(man)) man.innerHTML = ownerSVG(FISHER); });
+  const look = el.look || fisherLook();
+  man.innerHTML = ownerSVG(look, 'wave');
+  later(1500, () => { if (alive(man)) man.innerHTML = ownerSVG(look); });
   if (S.lake.gift === S.day || S.cats.some((c) => c.away)) { pop(el, t('Hello there!')); return; }
   S.lake.gift = S.day;
   S.pantry.treats++;

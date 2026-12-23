@@ -1,5 +1,5 @@
 // Game state: creation, persistence and the daily simulation.
-import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT, HOUSE_ROOMS } from './data.js';
+import { RULES, MISSIONS, FIRST_WEEK_MISSIONS, ILLNESSES, RANDOM_ILLNESSES, PERSONALITIES, CLOCK, MEALS, ESCAPE, LAKE_ACTIVITIES, OWNER_DEFAULT, HOUSE_ROOMS, BED_NIGHTS } from './data.js';
 import { generateShelter, generateCat } from './cats.js';
 import { todayStr, clamp, chance, pick, pickWeighted, shuffle, randInt, euro } from './util.js';
 import { t, catP } from './i18n.js';
@@ -10,6 +10,8 @@ const VERSION = 3;
 
 // `meals` and `drinks` hold the meal times (indexes into MEALS) a cat was fed and given water.
 // `from` is the clock time the cat's day started (later for a cat adopted during the day).
+// The places around town: today's jobs, the stray in the park, the library cat and the garden beds.
+export const freshTown = () => ({ day: 0, shift: false, search: null, quiz: false, asked: [], read: [], stray: null, strayHere: false, strayPet: 0, strayDays: 0, strayNext: 0, libCat: null, beds: [null, null, null] });
 export const freshDaily = (from = CLOCK.start) => ({ played: 0, meals: [], drinks: [], walked: false, lessons: 0, explored: [], medsGiven: false, catnip: false, escapeAt: null, escaped: false, from });
 
 // ---- the clock and meal times ---------------------------------------------
@@ -58,6 +60,7 @@ export function newState() {
     notifications: [],
     birthdays: [], // cats whose birthday has not been celebrated on screen yet
     lake: { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, sos: null, rescued: [] }, // best stone skip, shore finds, fish caught today, island rescue
+    town: freshTown(),
     unread: 0,
   };
 }
@@ -111,12 +114,16 @@ function migrate(s) {
     if (!c.sex) c.sex = /a$/i.test(c.name || '') || c.id % 2 ? 'f' : 'm';
   }
   s.lake = { best: 0, found: [], fishDay: 0, fish: 0, gift: 0, sos: null, rescued: [], ...(s.lake || {}) };
+  s.town = { ...freshTown(), ...(s.town || {}) };
   return s;
 }
 
 // How many cats the house fits: the basic house plus one cat per extra room.
 // A room still being built does not count yet.
 export const capacity = (s) => Math.min(RULES.maxCats, RULES.baseCats + s.home.rooms.filter((r) => r !== s.home.building).length);
+
+// With the playroom's self-playing toys, the cats get their play time every day by themselves.
+export const selfPlay = (s) => !!s.home.playToys && s.home.rooms.includes('playroom') && s.home.building !== 'playroom';
 
 export function load() {
   try {
@@ -221,7 +228,7 @@ export function advanceDay(s) {
       const water = slots.filter((i) => !d.drinks.includes(i)).length;
       if (food) { missed.push(t('{count} meals', { count: food })); cat.health -= 4 * food; cat.happiness -= 3 * food; cat.trust -= 1; }
       if (water) { missed.push(t('water {count} times', { count: water })); cat.health -= 4 * water; }
-      if (d.played === 0) { missed.push(t('play time')); cat.happiness -= 15; cat.trust -= 4; }
+      if (d.played === 0 && !selfPlay(s)) { missed.push(t('play time')); cat.happiness -= 15; cat.trust -= 4; }
       if (missed.length) msgs.push(t('{n} missed {list} yesterday.', catP(cat, { n: cat.name, list: missed.join(', ') })));
       if (cat.away) {
         // A runaway cat that wasn't found comes home by itself in the night.
@@ -232,6 +239,9 @@ export function advanceDay(s) {
       }
     }
   }
+
+  // Watered garden beds grow a little in the night.
+  for (const b of s.town.beds) if (b) { if (b.wet && b.stage < BED_NIGHTS) b.stage++; b.wet = false; }
 
   s.day++;
   s.money += RULES.dailyIncome;

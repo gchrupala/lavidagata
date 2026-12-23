@@ -166,6 +166,7 @@ export default {
   'Ruff collar': 'Kryza',
   // costume pieces, to mix and match
   'Moustache': 'Wąsy',
+  'Beard': 'Broda',
   'Clown nose': 'Nos klauna',
   'Eye patch': 'Opaska na oko',
   'Waistcoat': 'Kamizelka',
@@ -208,6 +209,13 @@ export default {
   'Lollipop': 'Lizak',
   'Teddy bear': 'Miś',
   'Balloon': 'Balonik',
+  // pyjamas
+  'Pyjama top': 'Bluza od piżamy',
+  'Pyjama bottoms': 'Spodnie od piżamy',
+  'Nightie': 'Koszula nocna',
+  'Cat onesie': 'Kocia piżamka',
+  'Nightcap': 'Szlafmyca',
+  'Sleep mask': 'Opaska na oczy',
 
   // ---- coat colours (COATS): adjectives about the cat ----
   'Black': adj('Czarna', 'Czarny'),

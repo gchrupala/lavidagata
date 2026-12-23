@@ -9,6 +9,7 @@ import * as D1 from './lang/pl-data.js';
 import * as D2 from './lang/pl-misc.js';
 import * as D3 from './lang/pl-main.js';
 import * as D4 from './lang/pl-lake.js';
+import * as D5 from './lang/pl-town.js';
 
 export { plural, pn, sx } from './lang/grammar.js';
 
@@ -16,7 +17,7 @@ const KEY = 'gameOfCat.lang';
 
 export const LANGS = { en: 'English', pl: 'Polski' };
 
-const PARTS = [D1, D2, D3, D4];
+const PARTS = [D1, D2, D3, D4, D5];
 // English entries that need more than the key itself (plurals).
 const EN = Object.assign({}, ...PARTS.map((d) => d.EN || {}));
 const DICTS = { en: EN, pl: Object.assign({}, ...PARTS.map((d) => d.default)) };

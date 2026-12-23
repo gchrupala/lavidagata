@@ -1,5 +1,5 @@
 // Kocie dni: scenes, UI and player actions.
-import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, OWNER_DRESSES, HOUSE_ROOMS } from './data.js';
+import { RULES, BREEDS, COATS, PERSONALITIES, SHOP_ITEMS, TRICKS, trickByName, itemById, NAMES, ILLNESSES, VET_TOOLS, CHECKUP_TOOLS, CLOCK, MEALS, TIME_COST, OWNER_OPTIONS, OWNER_DEFAULT, OWNER_DRESSES, HOUSE_ROOMS, PLAY_TOYS_PRICE } from './data.js';
 import { catSVG, catWalkSVG, ageLabel, shortAge, raceLabel, moodFor, generateCat, designCat, dreamCoats, DREAM_EYES, DREAM_SIZES } from './cats.js';
 import {
   ICONS, itemSVG, SOFA, PLANT, SHELF, VASE, SHARDS, WINDOW, bowlSVG, VET, BUILDINGS, LEASH_PERSON, COUNTER, UPPER_CABINETS, TABLE, FRIDGE,
@@ -7,13 +7,14 @@ import {
   FURNITURE, TOOLS, SIGNALS, BROOM, JUG, PUDDLE, TREAT, KIBBLE, CARRIER, CARRIER_BARS,
   ownerSVG, ANGER, BROKEN_HEART, CLOCK_ICON, SCOOP, BATHTUB, SINK, MIRROR, PAPER, PAPER_TRAIL, litterSVG, WASHER, TOWELS,
   FENCE, GATE, GARDEN_TREE, FLOWER_BED, BIRDBATH, PATIO,
-  BUNTING, CLIMB_WALL, BALL_PIT, CAT_WHEEL, DANGLE_TOY, FERN, DAYBED, FEEDER, LEMON_TREE, ROUND_WINDOW, BEAM, LADDER, TRUNK, ATTIC_BOXES, CUSHIONS,
+  BUNTING, CLIMB_WALL, BALL_PIT, CAT_WHEEL, DANGLE_TOY, TOY_CRATE, ROBOT_MOUSE, FERN, DAYBED, FEEDER, LEMON_TREE, ROUND_WINDOW, BEAM, LADDER, TRUNK, ATTIC_BOXES, CUSHIONS,
   BOOKSHELF, FIREPLACE, ARMCHAIR, GLOBE, SCAFFOLD, HAMMER, NAIL, CAKE, PARTY_HAT,
 } from './art.js';
-import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat, makeSick, clockStr, mealAt, nextMeal, mealsFor, due, runAway, capacity } from './state.js';
+import { newState, load, save, clearSave, notify, willing, startWeek, missionDef, track, advanceDay, adoptCat, makeSick, clockStr, mealAt, nextMeal, mealsFor, due, runAway, capacity, selfPlay } from './state.js';
 import { $, sceneEl, modalRoot, modal, closeModal, toast, systemNotify, every, later, runCleanup, onCleanup, burst, wait, confetti } from './ui.js';
 import { trainTrick, playSession, strokeSession, medicineGame, vetTool, vetTreat } from './minigames.js';
 import { renderLake } from './lake.js';
+import { renderTown, TOWN_PLACES } from './town.js';
 import { applySeason, weatherHTML, season } from './season.js';
 import { t, catP, sx, plural, pn, getLang, setLang, LANGS, applyStatic } from './i18n.js';
 import { pick, chance, clamp, euro, escapeHtml as h, todayStr, daysBetween, cap, listJoin, rand, randInt } from './util.js';
@@ -25,7 +26,7 @@ const catById = (id) => S.cats.find((c) => c.id === id);
 const select = (id) => { S.sel = id; save(S); };
 const firstCat = () => S.cats[0];
 const HEART = `<span class="fx-heart">${ICONS.heart}</span>`;
-const needsCare = (c) => !c.away && (!c.daily.played || due(S, c, 'food') || due(S, c, 'water'));
+const needsCare = (c) => !c.away && ((!c.daily.played && !selfPlay(S)) || due(S, c, 'food') || due(S, c, 'water'));
 const home = () => S.cats.filter((c) => !c.away);
 const needsVet = (c) => c.sick || !c.vetDone || (c.nextVetDay && c.nextVetDay <= S.day && c.lastVetDay !== S.day);
 // Morning messages about sickness or the vet, in English or Polish.
@@ -142,7 +143,8 @@ function catchUpRealDays() {
 // ---------------------------------------------------------------------------
 // Scene switching and chrome (HUD, nav, objective)
 // ---------------------------------------------------------------------------
-const SCENES = { asylum: renderAsylum, map: renderMap, vet: renderVet, shop: renderShop, home: renderHome, lake: () => renderLake({ S, go, carryHome, updateChrome }) };
+const SCENES = { asylum: renderAsylum, map: renderMap, vet: renderVet, shop: renderShop, home: renderHome, lake: () => renderLake({ S, go, carryHome, updateChrome }),
+  ...Object.fromEntries(Object.keys(TOWN_PLACES).map((k) => [k, () => renderTown({ S, go, passTime, updateChrome }, k)])) };
 
 function go(name) {
   runCleanup();
@@ -220,7 +222,7 @@ function objectiveText() {
       else if (c.nextVetDay && c.nextVetDay <= S.day && c.lastVetDay !== S.day) extra += `<button class="chip warn" data-vet="${c.id}">${t('Vet check-up due')}</button>`;
       const others = S.cats.filter((x) => x !== c && (x.sick || needsCare(x)));
       if (others.length) extra += `<span class="chip warn soft">${t('{names} needs you too', { names: listJoin(others.map((x) => h(x.name))), count: others.length })}</span>`;
-      return `<span class="obj-label">${S.cats.length > 1 ? n : t('Today')}</span>${chip(d.played > 0, `${t('Play')}${d.played ? ` ×${d.played}` : ''}`)}${meal('food', t('Food'))}${meal('water', t('Water'))}${extra}`;
+      return `<span class="obj-label">${S.cats.length > 1 ? n : t('Today')}</span>${chip(d.played > 0 || selfPlay(S), d.played ? `${t('Play')} ×${d.played}` : selfPlay(S) ? t('Play: robot mouse') : t('Play'))}${meal('food', t('Food'))}${meal('water', t('Water'))}${extra}`;
     }
     default: return '';
   }
@@ -591,7 +593,9 @@ function confirmAdopt(cat, name) {
 // ---------------------------------------------------------------------------
 // Map
 // ---------------------------------------------------------------------------
-const PLACES = { home: 'Your house', vet: 'Vet', shop: 'Supermarket', asylum: 'Cat asylum', lake: 'Lake' };
+const PLACES = { home: 'Your house', vet: 'Vet', shop: 'Supermarket', asylum: 'Cat asylum', lake: 'Lake', ...TOWN_PLACES };
+// Places that open once your first cat has settled in.
+const LATER_PLACES = ['asylum', 'lake', ...Object.keys(TOWN_PLACES)];
 
 function lockReason(dest) {
   const c = firstCat();
@@ -614,7 +618,7 @@ function travel(dest) {
 
 function renderMap() {
   const asylum = S.phase === 'free';
-  const places = Object.entries(PLACES).filter(([k]) => (k !== 'asylum' && k !== 'lake') || asylum);
+  const places = Object.entries(PLACES).filter(([k]) => !LATER_PLACES.includes(k) || asylum);
   const runaway = S.cats.find((c) => c.away);
   sceneEl.innerHTML = `
     <div class="map ${asylum ? 'has-asylum' : ''}">
@@ -627,9 +631,8 @@ function renderMap() {
       <div class="trees" aria-hidden="true">${[0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1].map((k) => `<i>${TREE(k)}</i>`).join('')}</div>
       <div class="map-bits" aria-hidden="true">
         <i class="mb-cottage1">${MAP_ART.cottageBlue}</i><i class="mb-cottage2">${MAP_ART.cottageGreen}</i>
-        <i class="mb-garden">${MAP_ART.garden}</i><i class="mb-bench">${MAP_ART.bench}</i>
-        <i class="mb-mill" data-poke="mill">${MAP_ART.windmill}</i>
-        <i class="mb-swings" data-poke="swings">${MAP_ART.swings}</i>
+        ${asylum ? '' : `<i class="mb-garden">${MAP_ART.garden}</i><i class="mb-mill" data-poke="mill">${MAP_ART.windmill}</i><i class="mb-swings" data-poke="swings">${MAP_ART.swings}</i>`}
+        <i class="mb-bench">${MAP_ART.bench}</i>
         <i class="mb-cat" data-poke="cat">${MAP_ART.cat}</i>
         <i class="mb-car" data-poke="car">${MAP_ART.car}</i>
         ${['#f6b8ca', '#ffd166', '#9fd3f0'].map((c, i) => `<i class="mb-bf mb-bf${i + 1}">${MAP_ART.butterfly(c)}</i>`).join('')}
@@ -643,7 +646,7 @@ function renderMap() {
         const lock = lockReason(k);
         const alert = k === 'lake' && runaway ? `<i class="place-alert" title="${t('{n} is here', catP(runaway))}">${catSVG(runaway, 'calm', 'map')}</i>`
           : k === 'lake' && S.lake.sos ? `<i class="place-alert sos" title="${t('A message in a bottle!')}">SOS</i>` : '';
-        return `<button class="place place-${k} ${lock ? 'locked' : ''} ${alert ? 'has-alert' : ''}" data-dest="${k}">
+        return `<button class="place place-${k} ${TOWN_PLACES[k] ? 'small' : ''} ${lock ? 'locked' : ''} ${alert ? 'has-alert' : ''}" data-dest="${k}">
           ${BUILDINGS[k]}${alert}<span>${lock ? ICONS.lock : ''}${t(label)}</span></button>`;
       }).join('')}
     </div>`;
@@ -1033,7 +1036,7 @@ const SPOT_IN = {
   ownBed: ['bedroom', 210], bed: ['bedroom', 505], box: ['bedroom', 675], wardrobe: ['bedroom', 922], tunnelL: ['bedroom', 300], tunnelR: ['bedroom', 478],
   tub: ['bathroom', 180], sink: ['bathroom', 470], paper: ['bathroom', 600], litter: ['bathroom', 715], washer: ['bathroom', 895],
   gtreeTop: ['garden', 150], birdbath: ['garden', 325], flowers: ['garden', 485], swing: ['garden', 700], sun: ['garden', 690], gate: ['garden', 895],
-  climbTop: ['playroom', 140], pit: ['playroom', 440], wheel: ['playroom', 715], dangle: ['playroom', 896],
+  climbTop: ['playroom', 140], pit: ['playroom', 440], wheel: ['playroom', 715], dangle: ['playroom', 896], robot: ['playroom', 860],
   fern: ['sunroom', 115], daybed: ['sunroom', 400], feeder: ['sunroom', 650], lemon: ['sunroom', 790],
   ladder: ['attic', 236], beam: ['attic', 480], trunk: ['attic', 425], boxes: ['attic', 715], cushions: ['attic', 915],
   shelfTop: ['library', 150], bookshelf: ['library', 300], fire: ['library', 460], armchair: ['library', 750], globe: ['library', 860],
@@ -1093,6 +1096,7 @@ const OBJECTS = {
   climb:     { name: 'Climbing wall', options: () => [interact('climb the climbing wall', { spot: 'climbTop', pose: 'on-climb', trait: 'explore', line: 'top of the world!', mood: 'happy', ms: 7000 })] },
   pit:       { name: 'Ball pit', options: () => [interact('dive into the ball pit', { spot: 'pit', pose: 'in-pit', trait: 'play', line: '*splash!*', mood: 'happy', ms: 6000, anim: ['.o-pit', 'splash', 1400] })] },
   wheel:     { name: 'Cat wheel', options: () => [interact('run in the cat wheel', { spot: 'wheel', pose: 'in-wheel', trait: 'play', line: 'zoom zoom!', mood: 'happy', ms: 5000, anim: ['.o-wheel', 'spin', 4500] })] },
+  robot:     { name: 'Self-playing toys', options: () => (S.home.playToys ? [interact('chase the robot mouse', { spot: 'robot', pose: 'pounce', trait: 'play', line: 'got you!', mood: 'happy', ms: 5000, anim: ['.o-robot', 'zoom', 4200] })] : [care('Look at the self-playing toys', 'playToys')]) },
   dangle:    { name: 'Dangling mouse', options: () => [interact('bat at the dangling mouse', { spot: 'dangle', pose: 'paw-up', trait: 'play', line: '*bat bat*', mood: 'happy', anim: ['.o-dangle', 'swing', 2600] })] },
   fern:      { name: 'Big fern', options: () => [interact('hide behind the fern', { spot: 'fern', pose: 'behind', trait: 'hide', line: '*peeks out*', mood: 'calm', trust: 2 })] },
   daybed:    { name: 'Daybed', options: () => [interact('nap in the sun on the daybed', { spot: 'daybed', pose: 'on-daybed', mood: 'sleep', ms: 8000, line: '*so warm…*' })] },
@@ -1116,7 +1120,7 @@ const autoExplore = (room) => ({
   bedroom: ['ownBed', 'wardrobe', 'box', ...(hasFurn('tunnel') ? ['tunnel'] : [])],
   bathroom: ['tub', 'sink', 'washer', 'litter'],
   garden: ['gtree', 'flowers', 'birdbath', 'sun', 'gate', ...(hasFurn('swing') ? ['swing', 'swing'] : [])],
-  playroom: ['climb', 'pit', 'wheel', 'dangle'],
+  playroom: ['climb', 'pit', 'wheel', 'dangle', ...(S.home.playToys ? ['robot', 'robot'] : [])],
   sunroom: ['daybed', 'daybed', 'feeder', 'fern', 'lemon'],
   attic: ['beam', 'trunk', 'boxes', 'cushions'],
   library: ['bookshelf', 'fire', 'fire', 'armchair', 'globe'],
@@ -1190,7 +1194,8 @@ const ROOM_HTML = {
       ${obj('climb', 'o-climb', CLIMB_WALL)}
       ${obj('pit', 'o-pit', BALL_PIT)}
       ${obj('wheel', 'o-wheel', CAT_WHEEL)}
-      ${obj('dangle', 'o-dangle', DANGLE_TOY)}`,
+      ${obj('dangle', 'o-dangle', DANGLE_TOY)}
+      ${S.home.playToys ? `<div class="deco d-laser" aria-hidden="true"></div>${obj('robot', 'o-robot', ROBOT_MOUSE)}` : obj('robot', 'o-crate', TOY_CRATE)}`,
   sunroom: () => `
       <div class="rm-wall"><div class="sun-glass"></div></div><div class="rm-floor"></div><div class="sunbeams"></div>
       ${obj('feeder', 'o-feeder', FEEDER)}
@@ -1611,7 +1616,7 @@ function onHomeClick(e) {
 // Runs a care action and walks the view to where it happens.
 // How much each action bothers the cat (treats calm it down).
 const ANNOY = { pet: 10, brush: 10, play: 6, teach: 10, show: 8, walk: 5, treat: -25, catnip: -10 };
-const NOT_CAT = ['map', 'pantry', 'tidy', 'tidyPaper', 'clean', 'litter', 'sleep', 'wait', 'lake', 'build'];
+const NOT_CAT = ['map', 'pantry', 'tidy', 'tidyPaper', 'clean', 'litter', 'sleep', 'wait', 'lake', 'build', 'playToys'];
 
 function runAction(k) {
   const fn = ACTIONS[k];
@@ -2520,6 +2525,7 @@ const ACTIONS = {
 
   lake: () => travel('lake'),
   build: () => showBuild(),
+  playToys: () => showPlayToys(),
 
   // Skip ahead to the next meal time.
   wait() {
@@ -2594,7 +2600,7 @@ const ACTIONS = {
       const d = c.daily;
       const m = [];
       if (c.away) { missing.push(t('{n} is still out at the lake', catP(c))); continue; }
-      if (!d.played) m.push(t('play'));
+      if (!d.played && !selfPlay(S)) m.push(t('play'));
       const slots = mealsFor(c);
       const food = slots.filter((i) => !d.meals.includes(i) && MEALS[i].to > S.clock).length;
       const water = slots.filter((i) => !d.drinks.includes(i) && MEALS[i].to > S.clock).length;
@@ -2872,7 +2878,7 @@ function showBuild() {
       return `<div class="blueprint ${built ? 'built' : ''}">
         ${roomPreview(r.id)}
         <div class="bp-text"><h3>${t(r.name)}</h3><p class="small muted">${t(r.note)}</p></div>
-        <div class="bp-foot">${built ? `<span class="tag">${t('Built')}</span>` : `<b>${euro(r.price)}</b><button class="btn small primary" data-build="${r.id}" ${S.money < r.price ? 'disabled' : ''}>${t('Build · +1 cat')}</button>`}</div>
+        <div class="bp-foot">${built && r.id === 'playroom' && S.home.building !== 'playroom' ? (S.home.playToys ? `<span class="tag">${t('Upgraded')}</span>` : `<b>${euro(PLAY_TOYS_PRICE)}</b><button class="btn small primary" data-toys>${t('Upgrade: self-playing toys')}</button>`) : built ? `<span class="tag">${t('Built')}</span>` : `<b>${euro(r.price)}</b><button class="btn small primary" data-build="${r.id}" ${S.money < r.price ? 'disabled' : ''}>${t('Build · +1 cat')}</button>`}</div>
       </div>`;
     }).join('')}</div>
     <div class="row-end"><button class="btn ghost" data-close>${t('Close')}</button></div>`, { cls: 'build-modal' });
@@ -2880,6 +2886,7 @@ function showBuild() {
   requestAnimationFrame(fitPreviews);
   setTimeout(fitPreviews, 300); // after the modal's opening animation
   m.addEventListener('click', (e) => {
+    if (e.target.closest('[data-toys]')) { closeModal(); showPlayToys(); return; }
     const b = e.target.closest('[data-build]');
     if (!b) return;
     const r = HOUSE_ROOMS.find((x) => x.id === b.dataset.build);
@@ -2893,6 +2900,28 @@ function showBuild() {
     updateChrome();
     if (S.scene === 'home') go('home');
     else toast(t('The builders are on their way! Go home to help build the {room}.', { room: h(t(r.name).toLowerCase()) }), 'good');
+  });
+}
+
+// The playroom upgrade: a robot mouse and a laser dot keep the cats busy every day.
+function showPlayToys() {
+  if (S.home.playToys) return toast(t('The robot mouse is already zooming around the playroom.'));
+  const m = modal(`<h2>${t('Self-playing toys')}</h2>
+    <div class="toys-pic">${ROBOT_MOUSE}</div>
+    <p>${t('A robot mouse that zooms around the playroom and a laser dot that dances on the wall. Your cats play with them by themselves every day, so play time is taken care of even on a busy day.')}</p>
+    <p class="small muted">${t('Playing together still makes your cats happiest and teaches them to trust you.')}</p>
+    <p>${t('Price: {price}. You have {money}.', { price: euro(PLAY_TOYS_PRICE), money: euro(S.money) })}</p>
+    <div class="row-end"><button class="btn ghost" data-close>${t('Not now')}</button><button class="btn primary" id="toys-buy" ${S.money < PLAY_TOYS_PRICE ? 'disabled' : ''}>${t('Upgrade the playroom')}</button></div>`);
+  m.querySelector('#toys-buy').addEventListener('click', () => {
+    if (S.money < PLAY_TOYS_PRICE) return toast(t('You need {price} but have {money}.', { price: euro(PLAY_TOYS_PRICE), money: euro(S.money) }), 'warn');
+    S.money -= PLAY_TOYS_PRICE;
+    S.home.playToys = true;
+    save(S);
+    closeModal();
+    if (S.scene === 'home') { go('home'); showRoomOf(SPOT.robot); }
+    updateChrome();
+    confetti();
+    toast(t('The robot mouse is zooming around the playroom! Your cats will play with it every day.'), 'good');
   });
 }
 

@@ -55,8 +55,12 @@ export const OWNER_DEFAULT = {
   topStyle: 'tee', pattern: 'plain', top: '#e8708a', bottom: 'skirt', bottomColor: '#4a6fa5',
   shoes: 'flats', shoeColor: '#3b2f2a', hat: 'none', neck: 'none', back: 'none', hold: 'none', accent: '#ffd166',
 };
+// The playroom upgrade: toys that play with the cats by themselves.
+export const PLAY_TOYS_PRICE = 100;
+// Nights a watered garden bed at the allotment needs before you can pick it.
+export const BED_NIGHTS = 3;
 // Tops that are a whole dress: the bottoms are hidden under them.
-export const OWNER_DRESSES = ['dress', 'gown', 'robe'];
+export const OWNER_DRESSES = ['dress', 'gown', 'robe', 'nightie', 'onesie'];
 export const OWNER_OPTIONS = {
   hair: [['pony', 'Ponytail'], ['sidepony', 'Side ponytail'], ['long', 'Long'], ['wavy', 'Wavy'], ['ringlets', 'Ringlets'],
     ['bob', 'Bob'], ['bangs', 'Bangs'], ['sweep', 'Side fringe'], ['pixie', 'Pixie'], ['short', 'Short'], ['quiff', 'Quiff'],
@@ -68,14 +72,15 @@ export const OWNER_OPTIONS = {
   skin: ['#fff1e8', '#fde7d6', '#fbe0c8', '#f2c9a4', '#e6c3a8', '#e8b88f', '#d9a77c', '#c18a5e', '#b07a52', '#a06b46', '#8d5a3b', '#7a4e33', '#5b3a26', '#45291b'],
   face: [['plain', 'Smile'], ['grin', 'Big grin'], ['wink', 'Wink'], ['tongue', 'Tongue out'], ['smirk', 'Smirk'], ['surprised', 'Surprised'],
     ['sleepy', 'Sleepy'], ['freckles', 'Freckles'], ['lashes', 'Lashes'], ['rosy', 'Rosy cheeks'], ['whiskers', 'Whiskers'],
-    ['moustache', 'Moustache'], ['clown', 'Clown nose']],
+    ['moustache', 'Moustache'], ['beard', 'Beard'], ['clown', 'Clown nose']],
   glasses: [['none', 'None'], ['round', 'Round'], ['square', 'Square'], ['cateye', 'Cat-eye'], ['aviators', 'Aviators'],
     ['sunglasses', 'Sunglasses'], ['hearts', 'Heart shades'], ['stars', 'Star shades'], ['goggles', 'Swim goggles'],
-    ['monocle', 'Monocle'], ['mask', 'Hero mask'], ['patch', 'Eye patch']],
+    ['monocle', 'Monocle'], ['mask', 'Hero mask'], ['patch', 'Eye patch'], ['sleepmask', 'Sleep mask']],
   topStyle: [['tee', 'T-shirt'], ['long', 'Long sleeves'], ['tank', 'Tank top'], ['puff', 'Blouse'], ['shirt', 'Shirt'],
     ['sailor', 'Sailor top'], ['hoodie', 'Hoodie'], ['sweater', 'Jumper'], ['turtleneck', 'Turtleneck'], ['cardigan', 'Cardigan'],
     ['jacket', 'Jacket'], ['raincoat', 'Raincoat'], ['vest', 'Waistcoat'], ['pirate', 'Pirate coat'], ['smock', 'Painter\'s smock'],
-    ['chef', 'Chef\'s jacket'], ['labcoat', 'Doctor\'s coat'], ['dress', 'Dress'], ['gown', 'Ball gown'], ['robe', 'Wizard robe']],
+    ['chef', 'Chef\'s jacket'], ['labcoat', 'Doctor\'s coat'], ['pyjamas', 'Pyjama top'], ['dress', 'Dress'], ['gown', 'Ball gown'],
+    ['robe', 'Wizard robe'], ['nightie', 'Nightie'], ['onesie', 'Cat onesie']],
   pattern: [['plain', 'Plain'], ['stripes', 'Stripes'], ['dots', 'Dots'], ['checks', 'Checks'], ['zigzag', 'Zigzag'], ['leopard', 'Leopard'],
     ['heart', 'Heart'], ['star', 'Star'], ['flower', 'Flower'], ['cat', 'Cat'], ['paw', 'Paw print'], ['fish', 'Little fish'],
     ['rainbow', 'Rainbow'], ['moon', 'Moon'], ['splats', 'Paint splats'], ['starry', 'Little stars'], ['skull', 'Skull'], ['anchor', 'Anchor']],
@@ -84,7 +89,7 @@ export const OWNER_OPTIONS = {
   bottom: [['skirt', 'Skirt'], ['pleated', 'Pleated skirt'], ['tartan', 'Tartan skirt'], ['maxi', 'Long skirt'], ['tutu', 'Tutu'],
     ['tights', 'Stripy tights'], ['trousers', 'Trousers'], ['flares', 'Flares'], ['cargo', 'Cargo trousers'], ['joggers', 'Joggers'],
     ['culottes', 'Culottes'], ['leggings', 'Leggings'], ['shorts', 'Shorts'], ['overalls', 'Dungarees'], ['ragged', 'Ragged trousers'],
-    ['checked', 'Checked trousers']],
+    ['checked', 'Checked trousers'], ['pyjamas', 'Pyjama bottoms']],
   bottomColor: ['#4a6fa5', '#7fa7d6', '#2f3a4a', '#3b3b3b', '#c0504d', '#e8708a', '#f2a541', '#d9a93a', '#c8b6e2', '#9a6ad0',
     '#a8dcc0', '#6a8f5c', '#8b5a3c', '#c9a35a', '#f4f1ea'],
   shoes: [['flats', 'Flats'], ['maryjanes', 'Mary Janes'], ['ballet', 'Ballet shoes'], ['sneakers', 'Sneakers'], ['hightops', 'High-tops'],
@@ -96,7 +101,7 @@ export const OWNER_OPTIONS = {
     ['clips', 'Hair clips'], ['catears', 'Cat ears'], ['bunny', 'Bunny ears'], ['headphones', 'Headphones'], ['cap', 'Cap'],
     ['beanie', 'Beanie'], ['beret', 'Beret'], ['sunhat', 'Sun hat'], ['party', 'Party hat'], ['santa', 'Santa hat'],
     ['witch', 'Witch hat'], ['wizard', 'Wizard hat'], ['pirate', 'Pirate hat'], ['headscarf', 'Pirate scarf'], ['cowboy', 'Cowboy hat'],
-    ['chef', 'Chef\'s hat'], ['sailorhat', 'Sailor hat'], ['antennae', 'Bug antennae'], ['halo', 'Halo'], ['unicorn', 'Unicorn horn'],
+    ['chef', 'Chef\'s hat'], ['sailorhat', 'Sailor hat'], ['nightcap', 'Nightcap'], ['antennae', 'Bug antennae'], ['halo', 'Halo'], ['unicorn', 'Unicorn horn'],
     ['tiara', 'Tiara'], ['crown', 'Crown']],
   neck: [['none', 'None'], ['scarf', 'Scarf'], ['bandana', 'Bandana'], ['necklace', 'Necklace'], ['pearls', 'Pearls'],
     ['bowtie', 'Bow tie'], ['tie', 'Tie'], ['bell', 'Bell collar'], ['ruff', 'Ruff collar'], ['stethoscope', 'Stethoscope']],
@@ -303,6 +308,10 @@ export const MISSIONS = [
   { id: 'fish2',   text: 'Catch 2 fish at the lake',                metric: 'fish',      target: 2 },
   { id: 'finds3',  text: 'Find 3 treasures on the lake shore',      metric: 'treasures', target: 3 },
   { id: 'skip5',   text: 'Make a stone skip 5 times or more',       metric: 'bigSkips',  target: 1 },
+  { id: 'bake8',   text: 'Bake 8 golden rolls at the bakery',       metric: 'golden',    target: 8 },
+  { id: 'quiz5',   text: 'Answer 5 questions right in the library quiz', metric: 'quiz', target: 5 },
+  { id: 'harvest2', text: 'Harvest 2 garden beds at the allotment', metric: 'harvests', target: 2 },
+  { id: 'coins2',  text: 'Find 2 lost coins in the park',           metric: 'coins',     target: 2 },
 ];
 
 // The first week always uses the three missions from the design document.
