@@ -76,14 +76,27 @@ export const WILLOW = sv('0 0 220 260', `
   <ellipse cx="80" cy="66" rx="50" ry="36" fill="#8fc86e"/><ellipse cx="146" cy="70" rx="46" ry="34" fill="#89c268"/>
   ${Array.from({ length: 16 }, (_, i) => { const x = 22 + i * 12; const len = 70 + ((i * 37) % 60); return `<path class="wl-strand" d="M${x} 90 C${x - 4} ${90 + len / 2} ${x + 4} ${90 + len * 0.8} ${x} ${90 + len}" stroke="#6aa64f" stroke-width="5" fill="none" stroke-linecap="round"/>`; }).join('')}`);
 
+// A friendly dog running and barking: legs mid-gallop, floppy ear, wagging tail.
 export const DOG = sv('0 0 100 64', `
-  <g class="dg-legs" stroke="#8a5a30" stroke-width="6" stroke-linecap="round"><path d="M28 44 l-6 16 M40 44 l4 16 M66 44 l-4 16 M76 44 l6 16"/></g>
-  <path d="M18 30 C18 20 80 18 84 28 C88 40 78 48 50 48 C26 48 18 42 18 30 Z" fill="#c98a4a" ${OL}/>
-  <path d="M20 30 C10 26 6 18 8 12" stroke="#c98a4a" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <circle cx="86" cy="22" r="13" fill="#d69a5a" ${OL}/>
-  <path d="M90 26 C100 26 102 32 94 34 C90 34 88 30 90 26 Z" fill="#e8c09a"/><circle cx="99" cy="28" r="2.4" fill="#2a2a2a"/>
-  <path d="M78 12 C72 8 72 24 78 26 Z" fill="#8a5a30"/><circle cx="88" cy="19" r="1.8" fill="#111"/>
-  <path d="M70 30 l6 6 l6 -6" stroke="#e0453a" stroke-width="3" fill="none"/>`);
+  <g class="dg-legs" stroke-linecap="round" fill="none">
+    <path d="M65 40 Q66 50 70 57.4 M37 40 Q35.4 50 33.6 57.6" stroke="rgba(60,35,15,.45)" stroke-width="7.4"/><path d="M65 40 Q66 50 70 57.4 M37 40 Q35.4 50 33.6 57.6" stroke="#9e6430" stroke-width="6"/>
+    <path d="M71 39 Q77 49 84.4 55.4 M31 38 Q23.4 46 15.4 51.6" stroke="rgba(60,35,15,.45)" stroke-width="7.6"/><path d="M71 39 Q77 49 84.4 55.4 M31 38 Q23.4 46 15.4 51.6" stroke="#c4843f" stroke-width="6.2"/>
+  </g>
+  <g fill="#7a4a22"><ellipse cx="71.6" cy="58.4" rx="3.6" ry="2.1"/><ellipse cx="32.4" cy="58.6" rx="3.4" ry="2.1"/></g>
+  <g fill="#b06f34" stroke="rgba(60,35,15,.45)" stroke-width=".9"><ellipse cx="86.2" cy="56.4" rx="3.8" ry="2.2" transform="rotate(30 86.2 56.4)"/><ellipse cx="13.8" cy="52.4" rx="3.8" ry="2.2" transform="rotate(-30 13.8 52.4)"/></g>
+  <path d="M25.6 27.4 C17.6 23.6 12.6 15.6 13.4 7.2 C14 5.8 15.8 5.8 16.4 7.4 C17 14.4 21 20.6 28 23.6 Z" fill="#c98a4a" ${OL}/>
+  <path d="M21.4 31 C20.6 22.6 30.4 18.4 45.4 19.2 C56.4 19.8 64.4 17.6 73.4 19.6 C81.6 21.6 84.4 29.6 82.4 36.4 C80.4 42.6 74 46.4 65.6 46.4 C57.6 46.8 50.4 44.8 42.4 46 C31.4 47.4 22.2 41.4 21.4 31 Z" fill="#c98a4a" ${OL}/>
+  <path d="M41 44.4 C50 43 58 45.4 66 44.6 C72 44 77.4 40.6 80 35.6 C79.4 42 72.6 46.6 65.6 46.6 C57.6 47 50 44.8 41 44.4 Z" fill="#ecc89e"/>
+  <path d="M73.6 25.6 C80.2 27.6 82.2 34.2 79.2 40 C76.2 43.6 70.6 43.2 68.8 39.4 C70.8 35.4 72.2 30.2 73.6 25.6 Z" fill="#ecc89e"/>
+  <path d="M29 26 C34 23.4 40 22.6 46 23" stroke="rgba(120,70,30,.35)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <path d="M74.4 27.4 C77.4 31.2 81.4 32.4 84.8 31.4" stroke="#e0453a" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="80.4" cy="34" r="2" fill="#f2c14e" stroke="#b8862a" stroke-width=".7"/>
+  <path d="M74.4 15.4 C76 6.4 88.4 3.6 93.4 10 C95.6 12.8 96 16.4 95.4 18.8 L98.8 20.4 C101.4 21.6 101.2 26 98 27 L90.4 28 C86.4 30.6 80.2 30.6 77 27.4 C73.6 24.2 73.2 19.2 74.4 15.4 Z" fill="#c98a4a" ${OL}/>
+  <path d="M89.6 21.4 C92.6 20.6 96 20.6 98.6 21.2 C100.6 22.2 100.6 25.6 98 26.6 L90.4 27.6 C88.4 26.4 88 23 89.6 21.4 Z" fill="#ecc89e"/>
+  <ellipse cx="98.4" cy="21.4" rx="2.4" ry="1.8" fill="#2a1d17"/><circle cx="97.8" cy="20.8" r=".6" fill="#fff" opacity=".6"/>
+  <path d="M90.6 27.4 C92.6 31.6 96.8 32 98.6 27.4 Z" fill="#7a2a2a"/><path d="M92.4 29 C92.6 32.6 96 33.2 96.6 29.6 Z" fill="#f28b9a"/>
+  <circle cx="86.6" cy="13.6" r="1.9" fill="#1d140f"/><circle cx="87.2" cy="13" r=".6" fill="#fff"/>
+  <path d="M84 10 C85.6 9 88 9 89.4 10" stroke="#7a4a22" stroke-width="1" fill="none" stroke-linecap="round"/>
+  <path d="M80.4 7.6 C74.2 6.8 70.8 12 71.8 19.6 C72.4 23.6 75.2 24.8 77.2 22.4 C79.4 18.4 80.6 13 80.4 7.6 Z" fill="#8a5428" ${OL}/>`);
 
 export const BOBBER = sv('0 0 20 32', `
   <path d="M10 1 V8" stroke="#333" stroke-width="1.4"/>

@@ -2256,9 +2256,9 @@ body[data-season="winter"] .pk-path { background: #f6f0e4; }
 .qz-fact { min-height: 1.4em; }
 
 /* the allotment */
-.al-hedge { position: absolute; left: 0; right: 0; bottom: 16cqw; height: 9cqw; background: radial-gradient(circle at 50% 100%, #5f9a52 60%, transparent 62%) 0 0 / 7cqw 9cqw repeat-x, linear-gradient(transparent 50%, #5f9a52 50%); }
+.al-hedge { position: absolute; left: 0; right: 0; bottom: 16cqw; height: 9cqw; background: radial-gradient(circle at 50% 100%, rgba(255,255,255,.14) 40%, transparent 41%) 1.2cqw -1.4cqw / 7cqw 9cqw repeat-x, radial-gradient(circle at 50% 100%, #5f9a52 60%, #4f8a46 61%, transparent 62%) 0 0 / 7cqw 9cqw repeat-x, radial-gradient(circle at 50% 100%, #4c8443 60%, transparent 62%) 3.5cqw 1.4cqw / 7cqw 9cqw repeat-x, linear-gradient(transparent 50%, #5a9450 50%); }
 body[data-season="autumn"] .al-hedge { background: radial-gradient(circle at 50% 100%, #a8923e 60%, transparent 62%) 0 0 / 7cqw 9cqw repeat-x, linear-gradient(transparent 50%, #a8923e 50%); }
-body[data-season="winter"] .al-hedge { background: radial-gradient(circle at 50% 100%, #fbfdff 58%, #5f8a58 59% 60%, transparent 62%) 0 0 / 7cqw 9cqw repeat-x, linear-gradient(transparent 50%, #5f8a58 50%); }
+body[data-season="winter"] .al-hedge { background: radial-gradient(ellipse 34% 9% at 50% 39%, #fbfdff 88%, transparent 100%) 0 0 / 7cqw 9cqw repeat-x, radial-gradient(ellipse 22% 5% at 50% 47%, rgba(251,253,255,.7) 80%, transparent 100%) 3.5cqw 0 / 7cqw 9cqw repeat-x, radial-gradient(circle at 50% 100%, #5a8a54 60%, transparent 62%) 0 0 / 7cqw 9cqw repeat-x, radial-gradient(circle at 50% 100%, #4a7a45 60%, transparent 62%) 3.5cqw 1.4cqw / 7cqw 9cqw repeat-x, linear-gradient(transparent 60%, #4f7d4a 60%); }
 .al-shed { left: 70cqw; bottom: 12cqw; width: 22cqw; }
 .al-scare { left: 2cqw; bottom: 10cqw; width: 11cqw; }
 .al-scare .crow { transform-box: fill-box; transform-origin: 50% 100%; animation: crowHop 4s ease-in-out infinite; }
