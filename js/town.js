@@ -2,6 +2,7 @@
 import {
   ICONS, BUILDINGS, MAP_ART, TREE, BOOKSHELF, GLOBE, ARMCHAIR, windowSVG, ownerSVG,
   OVEN, BREAD_SHELF, BAKERY_COUNTER, COOKIE_JAR, BAKERY_WINDOW, ROLL, BAKES, ICED_COOKIE, LAYER_CAKE, CAKE_TOPS,
+  PAPER_BAG, DISH, DISH_KINDS, FIRE_OVEN, HEAT_GAUGE,
   PIGEON, PARK_BUSH, PARK_HEAP, SANDPIT, PARK_BIN, LIB_DESK, BOOK_PILE,
   SHED, SCARECROW, WATER_CAN, GARDEN_BED,
 } from './art.js';
@@ -10,7 +11,7 @@ import { NAMES, OWNER_OPTIONS, BED_NIGHTS as NIGHT_GROWTH } from './data.js';
 import { save, notify, track, capacity, adoptCat } from './state.js';
 import { $, later, onCleanup, burst, modal, closeModal, toast, sceneEl } from './ui.js';
 import { chance, pick, rand, randInt, shuffle, euro, escapeHtml as h } from './util.js';
-import { t, catP } from './i18n.js';
+import { t, catP, locale } from './i18n.js';
 import { season, weather, weatherHTML } from './season.js';
 
 export const TOWN_PLACES = { bakery: 'Bakery', park: 'Park', library: 'Town library', allotment: 'Allotment' };
@@ -212,11 +213,19 @@ function earn(amount) {
 const SERVE = { customers: [1, 2, 2, 3, 3], pay: 4, tip: 1 };
 const ICING = { rounds: [3, 4, 4, 5, 6], pay: 5 };
 const CAKES = { count: 4, pay: 7, cheap: 2 };
+const TILL = { customers: [1, 1, 2, 2, 3], pay: 4, tip: 1 };
+const PAIRS = { best: 24, worst: 8, par: 32 };
+const WASH = { dishes: 5, pay: 5, time: 60000 };
+const FIRE = { loaves: 3, need: 6000, time: 50000, pay: 8, cheap: 3 };
 const JOBS = {
   rolls: { verb: 'Bake golden rolls', ask: 'Can you watch the rolls in the oven today?', max: 6 * ROLL_PAY.golden, run: rollGame },
   serve: { verb: 'Serve the customers', ask: 'It is so busy today! Can you serve the customers?', max: SERVE.customers.length * (SERVE.pay + SERVE.tip), run: serveGame },
   decorate: { verb: 'Decorate the cookies', ask: 'The cookies need their icing. Can you help?', max: ICING.rounds.length * ICING.pay, run: cookieGame },
   cakes: { verb: 'Make the cake orders', ask: 'So many cake orders today! Can you help me?', max: CAKES.count * CAKES.pay, run: cakeGame },
+  till: { verb: 'Work at the till', ask: 'Can you work at the till today? Mind the change!', max: TILL.customers.length * (TILL.pay + TILL.tip), run: tillGame },
+  pairs: { verb: 'Find the pastry pairs', ask: 'Oh dear, all my paper bags got mixed up! Can you sort them out?', max: PAIRS.best, run: pairsGame },
+  wash: { verb: 'Do the washing-up', ask: 'Look at all these dirty dishes! Can you wash them?', max: WASH.dishes * WASH.pay, run: washGame },
+  fire: { verb: 'Mind the fire', ask: 'The big loaves need a steady fire today. Can you mind the oven?', max: FIRE.loaves * FIRE.pay, run: fireGame },
 };
 const newJob = (old) => pick(Object.keys(JOBS).filter((j) => j !== old));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -520,6 +529,280 @@ function cakeGame(done) {
   function finish() {
     $('#ca-msg').textContent = '';
     endShift(m, pay, t('Perfect cakes: {count} of {total}.', { count: good, total: CAKES.count }), done, good >= CAKES.count - 1);
+  }
+}
+
+// The till: each customer pays with a note; give the change by counting up from the price.
+const PRICES = { loaf: 240, baguette: 180, croissant: 120, pretzel: 90, cookie: 50, doughnut: 130 };
+const COINS = [200, 100, 50, 20, 10];
+const cents = (c) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 }).format(c / 100);
+const coinLabel = (c) => (c >= 100 ? euro(c / 100) : t('{count}c', { count: c }));
+const fewestCoins = (c) => COINS.reduce((n, v) => { n += Math.floor(c / v); c %= v; return n; }, 0);
+function tillGame(done) {
+  const total = TILL.customers.length;
+  let n = -1, pay = 0, right = 0, price = 0, paid = 0, given = [], busy = true;
+  const m = modal(`<h2>${t('At the till')}</h2>
+    <p class="small">${t('Each customer pays with a note. Give back the change: tap coins until the price and your coins add up to the note.')}</p>
+    <div class="sv-shop"><div class="sv-cust" id="tl-cust"></div><div class="tl-bill" id="tl-bill"></div></div>
+    <div class="tl-sum" id="tl-sum"></div>
+    <div class="tl-given" id="tl-given" data-empty="${t('Your coins go here. Tap one to take it back.')}"></div>
+    <div class="tl-coins">${COINS.map((v) => `<button class="tl-coin c${v}" data-coin="${v}">${coinLabel(v)}</button>`).join('')}</div>
+    <div class="row-end tl-btns"><button class="btn ghost small" id="tl-clear">${t('Take all the coins back')}</button><button class="btn primary" id="tl-give">${t('Give the change')}</button></div>
+    <p class="roll-msg" id="tl-msg"></p>
+    <div class="job-end"></div>`, { cls: 'job-modal', locked: true });
+  const draw = () => {
+    const sum = given.reduce((a, v) => a + v, 0);
+    const st = price + sum === paid ? 'ok' : price + sum > paid ? 'over' : '';
+    const el = $('#tl-sum');
+    el.className = `tl-sum ${st}`;
+    el.innerHTML = `${t('Price')} <b>${cents(price)}</b> + ${t('your coins')} <b>${cents(sum)}</b> = <b>${cents(price + sum)}</b>${st === 'ok' ? ' ✓' : st === 'over' ? ` <small>${t('Too much!')}</small>` : ''}`;
+    $('#tl-given').innerHTML = given.map((v, i) => `<button class="tl-coin sm c${v}" data-back="${i}" aria-label="${t('Take back')}">${coinLabel(v)}</button>`).join('');
+    m.querySelectorAll('.tl-coin[data-coin]').forEach((b) => { b.disabled = busy; });
+    $('#tl-give').disabled = busy || !given.length;
+    $('#tl-clear').disabled = busy || !given.length;
+  };
+  const next = () => {
+    n++;
+    if (n >= total) return finish();
+    const items = Array.from({ length: TILL.customers[n] }, () => pick(Object.keys(PRICES)));
+    price = items.reduce((a, k) => a + PRICES[k], 0);
+    paid = price <= 500 && !(n === total - 1 && chance(0.5)) ? 500 : price <= 1000 ? 1000 : 2000;
+    given = [];
+    const c = $('#tl-cust');
+    c.className = 'sv-cust';
+    c.innerHTML = ownerSVG(townsfolk(), 'wave', 'upper');
+    requestAnimationFrame(() => c.classList.add('in'));
+    $('#tl-bill').innerHTML = `${items.map((k) => `<div class="tl-line">${BAKES[k]}<span>${t(ITEMS[k])}</span><b>${cents(PRICES[k])}</b></div>`).join('')}
+      <div class="tl-line tl-total"><span>${t('Total')}</span><b>${cents(price)}</b></div>
+      <div class="tl-line tl-paid"><span>${t('Pays with')}</span><b class="tl-note n${paid / 100}">${euro(paid / 100)}</b></div>`;
+    $('#tl-msg').textContent = t('Customer {n} of {count}', { n: n + 1, count: total });
+    busy = false;
+    draw();
+  };
+  m.addEventListener('click', (e) => {
+    if (busy) return;
+    const coin = e.target.closest('[data-coin]'), back = e.target.closest('[data-back]');
+    if (coin) { given.push(+coin.dataset.coin); given.sort((a, b) => b - a); return draw(); }
+    if (back) { given.splice(+back.dataset.back, 1); return draw(); }
+    if (e.target.closest('#tl-clear')) { given = []; return draw(); }
+    if (!e.target.closest('#tl-give')) return;
+    const change = paid - price, sum = given.reduce((a, v) => a + v, 0);
+    busy = true;
+    const c = $('#tl-cust');
+    if (sum === change) {
+      const tip = given.length === fewestCoins(change) ? TILL.tip : 0;
+      right++;
+      pay += TILL.pay + tip;
+      burst(c, c.clientWidth / 2, 20, COIN, 'coin', tip ? 2 : 1);
+      $('#tl-msg').textContent = tip ? t('Exactly right, and with the fewest coins! Here is a tip.') : t('Exactly right, thank you!');
+      c.classList.add('happy');
+    } else {
+      $('#tl-msg').textContent = t('That is not right: the change was {money}.', { money: cents(change) });
+      c.classList.add('cross');
+    }
+    draw();
+    later(1600, () => c.classList.add('out'));
+    later(2200, next);
+  });
+  later(500, next);
+  function finish() {
+    $('#tl-msg').textContent = '';
+    busy = true;
+    endShift(m, pay, t('Right change: {count} of {total}.', { count: right, total }), done, right >= total - 1);
+  }
+}
+
+// Pastry pairs: the paper bags got mixed up. Open two at a time to find the pairs.
+function pairsGame(done) {
+  const kinds = Object.keys(BAKES);
+  const cards = shuffle([...kinds, ...kinds]);
+  let first = null, lock = false, tries = 0, found = 0;
+  const m = modal(`<h2>${t('Pastry pairs')}</h2>
+    <p class="small">${t('The baker packed two of everything, but the bags got mixed up. Open two bags at a time and find the pairs, in as few tries as you can.')}</p>
+    <div class="pr-grid">${cards.map((k, i) => `<button class="pr-card" data-i="${i}" aria-label="${t('Paper bag')}"><span class="pr-in"><span class="pr-back">${PAPER_BAG}</span><span class="pr-front">${BAKES[k]}</span></span></button>`).join('')}</div>
+    <p class="roll-msg" id="pr-msg">${t('Tries: {count}', { count: 0 })}</p>
+    <div class="job-end"></div>`, { cls: 'job-modal', locked: true });
+  m.querySelector('.pr-grid').addEventListener('click', (e) => {
+    const b = e.target.closest('.pr-card');
+    if (!b || lock || b.classList.contains('open') || found === kinds.length) return;
+    b.classList.add('open');
+    b.setAttribute('aria-label', t(ITEMS[cards[b.dataset.i]]));
+    if (!first) { first = b; return; }
+    const a = first;
+    first = null;
+    tries++;
+    $('#pr-msg').textContent = t('Tries: {count}', { count: tries });
+    if (cards[a.dataset.i] === cards[b.dataset.i]) {
+      found++;
+      later(350, () => { a.classList.add('done'); b.classList.add('done'); burst(b, b.clientWidth / 2, 10, EMOJI('✨'), 'sparkle'); });
+      if (found === kinds.length) later(1000, finish);
+      return;
+    }
+    lock = true;
+    later(1000, () => { for (const x of [a, b]) { x.classList.remove('open'); x.setAttribute('aria-label', t('Paper bag')); } lock = false; });
+  });
+  function finish() {
+    const pay = Math.max(PAIRS.worst, Math.min(PAIRS.best, PAIRS.par - tries));
+    endShift(m, pay, t('All the pairs in {count} tries.', { count: tries }), done, tries <= 12);
+  }
+}
+
+// The washing-up: scrub every stain off each dish before the time runs out.
+const STAIN_COLOURS = ['#6b3e1f', '#c0392b', '#d9b26a', '#f28bb6', '#4a3a30'];
+function washGame(done) {
+  const dishes = shuffle(DISH_KINDS.slice()).slice(0, WASH.dishes);
+  let n = -1, clean = 0, stains = [], left = WASH.time, busy = true, rub = null, over = false, bubbles = 0;
+  const m = modal(`<h2>${t('The washing-up')}</h2>
+    <p class="small">${t('Scrub every spot off the dish: keep your finger (or the mouse button) pressed and rub. Wash as many dishes as you can before the time is up.')}</p>
+    <div class="ws-sink" id="ws-sink"><div class="ws-dish" id="ws-dish"></div></div>
+    <div class="sv-patience" aria-hidden="true"><i id="ws-bar"></i></div>
+    <p class="roll-msg" id="ws-msg"></p>
+    <div class="job-end"></div>`, { cls: 'job-modal', locked: true });
+  const sink = $('#ws-sink');
+  const next = () => {
+    n++;
+    if (n >= dishes.length) return finish();
+    const kind = dishes[n];
+    const count = 4 + Math.min(n, 3);
+    stains = [];
+    for (let tries = 0; stains.length < count && tries < 200; tries++) {
+      const x = kind === 'tray' ? rand(20, 80) : 50 + rand(-27, 27), y = kind === 'tray' ? rand(28, 70) : 50 + rand(-27, 27);
+      if (kind !== 'tray' && Math.hypot(x - 50, y - 50) > 28) continue;
+      if (stains.some((st) => Math.hypot(st.x - x, st.y - y) < 15)) continue;
+      stains.push({ x: Math.round(x), y: Math.round(y), r: randInt(5, 8), c: pick(STAIN_COLOURS), dirt: 1 });
+    }
+    const d = $('#ws-dish');
+    d.className = 'ws-dish from-right';
+    d.innerHTML = DISH(kind, stains);
+    requestAnimationFrame(() => requestAnimationFrame(() => d.classList.remove('from-right')));
+    $('#ws-msg').textContent = t('Dish {n} of {count}', { n: n + 1, count: dishes.length });
+    busy = false;
+  };
+  const point = (e) => { const r = $('#ws-dish').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100, px: e.clientX - sink.getBoundingClientRect().left, py: e.clientY - sink.getBoundingClientRect().top }; };
+  const scrub = (p, q) => {
+    const dist = Math.min(20, Math.hypot(p.x - q.x, p.y - q.y));
+    if (!dist) return;
+    for (const st of stains) {
+      if (st.dirt <= 0 || Math.hypot(p.x - st.x, p.y - st.y) > st.r + 7) continue;
+      st.dirt -= dist / 50;
+      const g = sink.querySelector(`.ws-st[data-i="${stains.indexOf(st)}"]`);
+      if (g) g.style.opacity = Math.max(0, st.dirt);
+    }
+    if (++bubbles % 3 === 0) {
+      const b = document.createElement('i');
+      b.className = 'ws-bub';
+      b.style.left = `${p.px}px`; b.style.top = `${p.py}px`;
+      sink.append(b);
+      setTimeout(() => b.remove(), 900);
+    }
+    if (stains.every((st) => st.dirt <= 0)) {
+      busy = true;
+      clean++;
+      const d = $('#ws-dish');
+      burst(sink, sink.clientWidth / 2, sink.clientHeight / 3, EMOJI('✨'), 'sparkle', 3);
+      $('#ws-msg').textContent = t('Sparkling clean!');
+      later(700, () => d.classList.add('gone'));
+      later(1200, next);
+    }
+  };
+  sink.addEventListener('pointerdown', (e) => { if (busy || over) return; e.preventDefault(); sink.setPointerCapture?.(e.pointerId); rub = point(e); });
+  sink.addEventListener('pointermove', (e) => { if (!rub || busy || over) return; const p = point(e); scrub(p, rub); rub = p; });
+  const stop = () => { rub = null; };
+  sink.addEventListener('pointerup', stop); sink.addEventListener('pointercancel', stop); sink.addEventListener('lostpointercapture', stop);
+  const timer = setInterval(() => {
+    if (busy || over) return;
+    left -= 100;
+    const bar = $('#ws-bar');
+    if (bar) { bar.style.width = `${Math.max(0, left / WASH.time) * 100}%`; bar.classList.toggle('low', left / WASH.time < 0.25); }
+    if (left <= 0) finish(true);
+  }, 100);
+  onCleanup(() => clearInterval(timer));
+  later(400, next);
+  function finish(late = false) {
+    if (over) return;
+    over = true;
+    clearInterval(timer);
+    $('#ws-msg').textContent = late ? t('Time is up!') : '';
+    endShift(m, clean * WASH.pay, t('Clean dishes: {count} of {total}.', { count: clean, total: dishes.length }), done, clean >= dishes.length - 1);
+  }
+}
+
+// Mind the fire: hold the bellows to heat the oven, let go to cool it. Keep the needle in the green
+// zone until each loaf is baked; too hot and it burns.
+const FIRE_ZONES = [[48, 70], [54, 72], [58, 74]];
+function fireGame(done) {
+  let i = 0, heat = 25, vel = 0, hold = false, left = FIRE.time, baked = 0, burnt = 0, pay = 0, p = 0, char = 0, over = false, mood = '';
+  let last = performance.now();
+  const m = modal(`<h2>${t('Mind the fire')}</h2>
+    <p class="small">${t('Hold the button to blow on the fire, let go to let it cool. Keep the needle in the green part until the loaf is baked. In the red part it burns!')}</p>
+    <div class="fg-stage"><div class="fg-oven">${FIRE_OVEN}</div><div class="fg-side"><div class="fg-gauge" id="fg-gauge"></div><div class="fg-bake" aria-hidden="true"><i id="fg-prog"></i></div><div class="fg-loaves" id="fg-loaves"></div></div></div>
+    <button class="btn primary fg-fan" id="fg-fan">${t('Hold to blow on the fire')}</button>
+    <div class="sv-patience" aria-hidden="true"><i id="fg-time"></i></div>
+    <p class="roll-msg" id="fg-msg"></p>
+    <div class="job-end"></div>`, { cls: 'job-modal', locked: true });
+  const fan = $('#fg-fan'), flames = m.querySelector('.fg-flames'), loaf = m.querySelector('.fg-loaf'), inside = m.querySelector('.fg-in');
+  const mix = (a, b, k) => `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * Math.max(0, Math.min(1, k)))).join(',')})`;
+  const results = [];
+  const drawLoaves = () => { $('#fg-loaves').innerHTML = Array.from({ length: FIRE.loaves }, (_, j) => `<span class="fg-l ${results[j] || (j === i ? 'now' : '')}">${ROLL}</span>`).join(''); };
+  const setZone = () => { $('#fg-gauge').innerHTML = HEAT_GAUGE(FIRE_ZONES[i]); p = 0; char = 0; drawLoaves(); };
+  const on = (v) => (e) => { if (over) return; e.preventDefault(); hold = v; fan.classList.toggle('on', v); };
+  fan.addEventListener('pointerdown', (e) => { fan.setPointerCapture?.(e.pointerId); on(true)(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fan.addEventListener(ev, on(false));
+  fan.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') on(true)(e); });
+  fan.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') on(false)(e); });
+  fan.addEventListener('contextmenu', (e) => e.preventDefault());
+  const tick = () => {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (over) return;
+    vel += ((hold ? 34 : -22) - vel) * Math.min(1, dt / 0.45);
+    heat = Math.max(0, Math.min(100, heat + vel * dt));
+    if (heat === 0 || heat === 100) vel = 0;
+    const [lo, hi] = FIRE_ZONES[i];
+    const state = heat < lo ? 'cold' : heat <= hi ? 'good' : heat <= hi + 10 ? 'warm' : 'hot';
+    if (state === 'good' || state === 'warm') p += dt * 1000;
+    if (state === 'hot') char += dt * 1000;
+    m.querySelector('.fg-needle')?.setAttribute('transform', `rotate(${(heat * 1.8 - 90).toFixed(1)} 60 62)`);
+    const s = 0.25 + heat / 80;
+    flames.setAttribute('transform', `translate(80 110) scale(${s.toFixed(2)}) translate(-80 -110)`);
+    inside.setAttribute('fill', mix([42, 26, 20], [120, 52, 24], heat / 100));
+    loaf.setAttribute('fill', char > 1500 ? mix([150, 92, 40], [60, 36, 20], (char - 1500) / 1500) : mix([246, 231, 200], [214, 146, 62], p / FIRE.need));
+    $('#fg-prog').style.width = `${Math.min(1, p / FIRE.need) * 100}%`;
+    left -= dt * 1000;
+    const bar = $('#fg-time');
+    bar.style.width = `${Math.max(0, left / FIRE.time) * 100}%`;
+    bar.classList.toggle('low', left / FIRE.time < 0.25);
+    if (state !== mood) {
+      mood = state;
+      $('#fg-msg').textContent = { cold: t('Too cold. Blow on the fire!'), good: t('Just right! Keep it there.'), warm: t('Getting hot… careful!'), hot: t('Too hot! The loaf is burning. Let go!') }[state];
+    }
+    if (p >= FIRE.need) {
+      const bad = char > 1500;
+      baked++;
+      if (bad) burnt++;
+      results.push(bad ? 'burnt' : 'done');
+      pay += bad ? FIRE.cheap : FIRE.pay;
+      const o = m.querySelector('.fg-oven');
+      burst(o, o.clientWidth / 2, o.clientHeight / 2, bad ? EMOJI('💨') : EMOJI('🍞'), 'sparkle', 2);
+      toast(bad ? t('A bit burnt, but the baker can still sell it cheaply.') : t('A perfect loaf!'), bad ? 'warn' : 'good');
+      i++;
+      if (i >= FIRE.loaves) return finish();
+      setZone();
+      mood = '';
+    }
+    if (left <= 0) finish();
+  };
+  const timer = setInterval(tick, 50);
+  onCleanup(() => clearInterval(timer));
+  setZone();
+  function finish() {
+    if (over) return;
+    over = true;
+    hold = false;
+    clearInterval(timer);
+    fan.disabled = true;
+    $('#fg-msg').textContent = baked < FIRE.loaves ? t('Time is up!') : '';
+    endShift(m, pay, t('Loaves baked: {count} of {total}.', { count: baked, total: FIRE.loaves }), done, baked === FIRE.loaves && !burnt);
   }
 }
 

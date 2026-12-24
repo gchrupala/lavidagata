@@ -1,6 +1,6 @@
 // Service worker for Kocie dni: caches the app shell so the game works offline.
 // Bump VERSION when releasing changes.
-const VERSION = 'v24';
+const VERSION = 'v25';
 const CACHE = `game-of-cat-${VERSION}`;
 const ASSETS = [
   './',

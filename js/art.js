@@ -1922,6 +1922,43 @@ export const ROLL = svg('0 0 64 50', `<ellipse class="roll-b" cx="32" cy="28" rx
   <path d="M19 24 q6 -7 13 -2 M31 20 q6 -7 13 -2" stroke="#fff3d6" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>
   <g class="roll-smoke" fill="#6b6b6b"><circle cx="24" cy="8" r="5"/><circle cx="36" cy="4" r="6"/><circle cx="46" cy="9" r="4"/></g>`);
 
+// Pastry pairs: the back of a card, a paper bag from the bakery.
+export const PAPER_BAG = svg('0 0 60 66', `<path d="M10 16 L13 60 Q13 63 16 63 H44 Q47 63 47 60 L50 16 Z" fill="#d9b27a" stroke="#8a6030" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M10 16 L14 6 H46 L50 16 Z" fill="#e8c992" stroke="#8a6030" stroke-width="1.4" stroke-linejoin="round"/><path d="M14 6 l2 10 M46 6 l-2 10 M22 6 l1 10 M30 6 v10 M38 6 l-1 10" stroke="#b88a4e" stroke-width="1" fill="none"/>
+  <path d="M17 24 l1 30 M43 24 l-1 30" stroke="#b88a4e" stroke-width="1" opacity=".7"/>
+  <circle cx="30" cy="39" r="9.5" fill="#fbf3e6" stroke="#c0574a" stroke-width="1.4"/><path d="M30 46 V34 M30 34 l-4 -3 M30 37 l4 -3 M30 40 l-4 -3 M30 43 l4 -3" stroke="#c0574a" stroke-width="1.3" stroke-linecap="round" fill="none"/>`);
+
+// The washing-up: a dish seen from above, with stains to scrub off. Each stain is a <g class="ws-st" data-i>.
+export const DISH_KINDS = ['plate', 'bowl', 'tray', 'mixing', 'tin'];
+export const DISH = (kind, stains = []) => svg('0 0 100 100', `
+  ${{
+    plate: '<circle cx="50" cy="52" r="45" fill="rgba(40,70,90,.18)"/><circle cx="50" cy="50" r="45" fill="#fbfbf8" stroke="#b9c2cc" stroke-width="1.4"/><circle cx="50" cy="50" r="40" fill="none" stroke="#4f7fb8" stroke-width="1.6"/><circle cx="50" cy="50" r="31" fill="#f3f4f1" stroke="#d6dbe0" stroke-width="1.2"/><path d="M24 30 Q34 18 50 16" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    bowl: '<circle cx="50" cy="52" r="45" fill="rgba(40,70,90,.18)"/><circle cx="50" cy="50" r="45" fill="#f4ead8" stroke="#a8916a" stroke-width="1.4"/><circle cx="50" cy="50" r="37" fill="#ead9bb" stroke="#c9b48c" stroke-width="1.2"/><circle cx="52" cy="53" r="26" fill="#e2cfab"/><path d="M22 34 Q30 20 46 15" stroke="#fffaf0" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    tray: '<rect x="5" y="15" width="90" height="72" rx="8" fill="rgba(40,70,90,.18)"/><rect x="5" y="13" width="90" height="72" rx="8" fill="#c2c8ce" stroke="#7d868f" stroke-width="1.4"/><rect x="11" y="19" width="78" height="60" rx="5" fill="#d6dbe0" stroke="#9aa3ab" stroke-width="1.2"/><path d="M16 24 H60" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>',
+    mixing: '<circle cx="50" cy="52" r="45" fill="rgba(40,70,90,.18)"/><circle cx="50" cy="50" r="45" fill="#d4dadf" stroke="#7d868f" stroke-width="1.4"/><circle cx="50" cy="50" r="39" fill="#c3cad1"/><circle cx="50" cy="50" r="30" fill="#b6bec6"/><circle cx="50" cy="50" r="18" fill="#aab3bc"/><path d="M20 38 Q26 20 44 13 M28 62 Q24 52 26 44" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>',
+    tin: '<circle cx="50" cy="52" r="44" fill="rgba(40,70,90,.18)"/><circle cx="50" cy="50" r="44" fill="#8f979e" stroke="#5f666d" stroke-width="1.4"/><circle cx="50" cy="50" r="38" fill="#7c848b" stroke="#6a7178" stroke-width="1"/><path d="M24 30 Q34 18 50 15" stroke="#c9d0d6" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+  }[kind] || ''}
+  ${stains.map(({ x, y, r, c }, i) => `<g class="ws-st" data-i="${i}"><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${r1(x + r * 0.7)}" cy="${r1(y - r * 0.4)}" r="${r1(r * 0.55)}" fill="${c}"/><circle cx="${r1(x - r * 0.6)}" cy="${r1(y + r * 0.5)}" r="${r1(r * 0.5)}" fill="${c}"/><circle cx="${r1(x + r * 0.3)}" cy="${r1(y + r * 1.15)}" r="${r1(r * 0.22)}" fill="${c}"/><ellipse cx="${r1(x - r * 0.3)}" cy="${r1(y - r * 0.35)}" rx="${r1(r * 0.35)}" ry="${r1(r * 0.2)}" fill="#fff" opacity=".25"/></g>`).join('')}`);
+
+// Mind the fire: the bread oven (flames and the loaf are changed while it bakes) and a heat gauge with its green zone.
+export const FIRE_OVEN = svg('0 0 160 120', `<path d="M6 118 V70 C6 30 40 8 80 8 C120 8 154 30 154 70 V118 Z" fill="#c4643e" stroke="#7a3520" stroke-width="2"/>
+  <g stroke="#9c4a2c" stroke-width="1.2" opacity=".6" fill="none"><path d="M10 96 H150 M8 76 H152 M14 56 H146 M26 38 H134 M46 22 H114"/><path d="M30 96 v22 M70 96 v22 M110 96 v22 M50 76 v20 M90 76 v20 M130 76 v20 M34 56 v20 M74 56 v20 M114 56 v20 M56 38 v18 M100 38 v18 M80 22 v16"/></g>
+  <path d="M34 112 V84 C34 58 54 46 80 46 C106 46 126 58 126 84 V112 Z" fill="#e8d8c0" stroke="#7a3520" stroke-width="2"/>
+  <path class="fg-in" d="M40 112 V86 C40 64 58 52 80 52 C102 52 120 64 120 86 V112 Z" fill="#2a1a14"/>
+  <g class="fg-flames"><path d="M52 110 C44 100 50 88 56 80 C56 90 62 92 64 98 C66 90 70 86 72 78 C80 90 80 102 74 110 Z" fill="#f2832f"/><path d="M86 110 C80 98 88 86 94 76 C96 86 100 90 102 96 C104 90 108 88 110 84 C114 96 112 104 106 110 Z" fill="#f2832f"/>
+    <path d="M56 110 C52 104 56 96 60 92 C62 98 66 100 68 104 C68 106 66 108 64 110 Z M90 110 C88 102 92 96 96 90 C98 96 104 100 102 110 Z" fill="#f9d04a"/></g>
+  <path d="M42 110 H118" stroke="#6b5a4c" stroke-width="3" stroke-linecap="round"/>
+  <ellipse class="fg-loaf" cx="80" cy="100" rx="22" ry="10" fill="#f6e7c8" stroke="#8a5224" stroke-width="1.4"/><path d="M68 97 q4 -5 8 -1 M80 95 q4 -5 8 -1" stroke="#fff3d6" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+  <path d="M2 118 H158" stroke="#7a3520" stroke-width="3" stroke-linecap="round"/>`);
+export const HEAT_GAUGE = ([lo, hi]) => {
+  const pt = (v, r) => { const a = Math.PI * (1 - v / 100); return `${r1(60 + r * Math.cos(a))} ${r1(62 - r * Math.sin(a))}`; };
+  const arc = (a, b, c) => `<path d="M${pt(a, 46)} A46 46 0 0 1 ${pt(b, 46)}" stroke="${c}" stroke-width="12" fill="none"/>`;
+  return svg('0 0 120 72', `<path d="M8 62 A52 52 0 0 1 112 62 Z" fill="#fbf3e6" stroke="#c9b48c" stroke-width="1.4"/>
+    ${arc(0, lo, '#6fb3e8')}${arc(lo, hi, '#5aae7a')}${arc(hi, Math.min(100, hi + 10), '#f2a33a')}${arc(Math.min(100, hi + 10), 100, '#d9534f')}
+    <path d="M${pt(lo, 39)} L${pt(lo, 53)} M${pt(hi, 39)} L${pt(hi, 53)}" stroke="#2f6a3e" stroke-width="2"/>
+    <g class="fg-needle"><path d="M60 62 L60 22" stroke="#3a2a20" stroke-width="3.2" stroke-linecap="round"/><circle cx="60" cy="62" r="5.5" fill="#3a2a20"/><circle cx="60" cy="62" r="2" fill="#e8d8c0"/></g>`);
+};
+
 export const PIGEON = paint('0 0 46 34', () => `
   <path d="M6 20 L0 15 L2 25 Z" fill="#6d778a"/>
   <path d="M6 20 Q8 8 22 10 Q34 8 38 16 Q36 26 24 28 Q12 30 6 20 Z" fill="#a3acbd" ${S}/>
